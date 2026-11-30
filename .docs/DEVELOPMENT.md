@@ -40,6 +40,8 @@ The four layers are implemented for the auth slice under `apps/api/src/auth/` (`
 - Organize by domain/capability (`experts`, `connectors`, `tasks`, `artifacts`, etc.).
 - Keep shared code in a deliberate `shared` area only when truly cross-cutting.
 
+For architecture refactoring, use [`refactor-vertical-slices`](../.agents/skills/refactor-vertical-slices/SKILL.md): `/refactor-vertical-slices [scope]`. It delegates diagnosis, planning, implementation, quality gates, commit/push and PR creation to six sequential agents in an isolated worktree. Its target is one request handler class per endpoint and one dedicated use case per handler, with pure application/domain layers and adapters wired at the composition root. This is the refactoring target, not a claim that all current endpoints already follow it. Creating the skill does not run that workflow.
+
 ## API conventions
 
 - All new endpoints are mounted under the global `api/v1` prefix by `apps/api/src/setup.ts`; `GET /` is the sole exclusion and keeps the foundation contract. Client code calls `${VITE_API_URL}/api/v1/...`.

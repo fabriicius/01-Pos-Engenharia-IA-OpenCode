@@ -40,3 +40,7 @@ yarn-error.log*
 # Local browser QA artifacts
 .playwright-cli/
 output/playwright/
+
+# Load test private runtime and generated results
+output/load-tests/
+monitoring/runtime/*.json

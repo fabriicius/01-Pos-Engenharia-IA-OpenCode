@@ -1,0 +1,58 @@
+---
+id: 0d7657d8-001b-48f9-a35a-f5b1447af833
+---
+%% ID: fluxo-autenticacao
+flowchart TD
+    INICIO([Pessoa acessa o sistema]) --> SALVO{"Há um acesso salvo?"}
+    SALVO -->|Sim| VERIFICAR
+    SALVO -->|Não| ENTRADA
+
+    subgraph CADASTRO["1. Criar e confirmar a conta"]
+        CAD["Preenche nome, e-mail e senha"] --> DADOS{"Dados válidos e e-mail disponível?"}
+        DADOS -->|Não| CORRIGIR["Informa o problema para corrigir"]
+        CORRIGIR --> CAD
+        DADOS -->|Sim| PENDENTE["Cria conta pendente e envia e-mail de confirmação"]
+        PENDENTE --> ABRIR["Pessoa abre o link recebido por e-mail"]
+        ABRIR --> LINK{"Link válido, dentro de 24 horas e ainda não usado?"}
+        LINK -->|Não| LINK_ERRO["Informa que o link não pode ser usado"]
+        LINK -->|Sim| CONFIRMADA["Confirma a conta e entra automaticamente"]
+    end
+
+    subgraph ACESSO["2. Entrar na conta"]
+        ENTRADA["Tela de entrada"] --> CREDENCIAIS["Informa e-mail e senha"]
+        CREDENCIAIS --> CONFERIR{"E-mail e senha conferem?"}
+        CONFERIR -->|Não| ERRO_ENTRADA["Informa que não foi possível entrar"]
+        ERRO_ENTRADA --> ENTRADA
+        CONFERIR -->|Sim| CONFIRMOU{"Conta já confirmada?"}
+        CONFIRMOU -->|Não| PEDIR_CONFIRMACAO["Pede para confirmar a conta pelo e-mail recebido"]
+        CONFIRMOU -->|Sim| NOVO_ACESSO["Inicia novo acesso e envia aviso por e-mail"]
+    end
+
+    subgraph RECUPERACAO["3. Recuperar a senha"]
+        RECUPERAR["Informa o e-mail da conta"] --> MENSAGEM["Exibe mensagem sem revelar se a conta existe"]
+        MENSAGEM -->|Conta confirmada e envio permitido| EMAIL_SENHA["Envia link para escolher nova senha"]
+        MENSAGEM -.->|Não recebeu o e-mail| AGUARDAR["Confere a caixa de entrada e pode tentar novamente"]
+        AGUARDAR --> RECUPERAR
+        EMAIL_SENHA --> NOVA_SENHA["Abre o link e informa a nova senha duas vezes"]
+        NOVA_SENHA --> SENHA_OK{"Senhas iguais e com pelo menos 8 caracteres?"}
+        SENHA_OK -->|Não| NOVA_SENHA
+        SENHA_OK -->|Sim| LINK_SENHA{"Link válido, dentro de 1 hora e ainda não usado?"}
+        LINK_SENHA -->|Não: solicitar novo link| RECUPERAR
+        LINK_SENHA -->|Sim| ALTERADA["Troca a senha, invalida os acessos anteriores e envia aviso por e-mail"]
+    end
+
+    subgraph PROTECAO["4. Acessar a área privada"]
+        VERIFICAR{"O sistema consegue validar o acesso?"}
+        VERIFICAR -->|Acesso válido| PRIVADA([Área privada liberada])
+        VERIFICAR -->|Acesso inválido ou expirado| ENCERRADO["Remove o acesso salvo e pede nova entrada"]
+        VERIFICAR -->|Falha temporária de conexão ou serviço| INDISPONIVEL["Mantém o acesso salvo e oferece tentar novamente"]
+        INDISPONIVEL -->|Tentar novamente| VERIFICAR
+    end
+
+    ENTRADA -->|Criar conta| CAD
+    ENTRADA -->|Esqueci minha senha| RECUPERAR
+    PEDIR_CONFIRMACAO --> ABRIR
+    CONFIRMADA --> VERIFICAR
+    NOVO_ACESSO --> VERIFICAR
+    ALTERADA --> ENTRADA
+    ENCERRADO --> ENTRADA

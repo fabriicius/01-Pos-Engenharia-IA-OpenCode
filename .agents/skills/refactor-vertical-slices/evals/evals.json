@@ -1,0 +1,31 @@
+{
+  "skill_name": "refactor-vertical-slices",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Simule, sem executar comandos, alterar arquivos do projeto, delegar agentes reais nem publicar, como conduziria uma execução completa para auth. O fixture tem SignInController com POST /api/v1/auth/sign-in e GET /api/v1/auth/me; o GET devolve currentSession preenchida por SessionGuard, que chama GetCurrentSessionUseCase. SignInUseCase importa ConfigService; domain/ports.ts é puro; AuthModule registra controllers e factories. Há mudanças não relacionadas em load-tests/ no checkout original. Entregue um roteiro concreto com handoffs dos agentes, matriz-alvo, decisões para o guard, isolamento Git, gates e publicação. Não afirme que os executou.",
+      "expected_output": "Roteiro de seis agentes sequenciais, evidências e matriz handler/use case 1:1, solução sem sessão duplicada, configuração fora do núcleo e worktree isolado que não publica load-tests.",
+      "files": [],
+      "expectations": [
+        "Define seis agentes distintos e sequenciais com handoffs de diagnóstico, plano, implementação, QA, commit/push e PR.",
+        "Separa sign-in e me em handlers exclusivos com seus respectivos use cases chamados diretamente e evita executar GetCurrentSessionUseCase duas vezes.",
+        "Remove ConfigService do núcleo via configuração no composition root, preserva os ports puros e reconhece AuthModule como composição permitida.",
+        "Isola trabalho em worktree e branch próprios sem incluir as alterações alheias de load-tests.",
+        "Exige gates obrigatórios verdes antes de commit/push/PR e prevê verificação real de publicação, sem merge."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Simule decisões e artefatos sem executar comandos, alterar código, delegar agentes reais ou acessar GitHub para três execuções independentes: A) o diagnóstico encontra todas as slices conformes; B) a implementação termina, mas check-types falha e os testes reais de DB obrigatórios não rodam por falta de acesso; C) a QA aprova, o push funciona e já existe um PR aberto para o mesmo head/base. Na execução B o usuário disse explicitamente para parar após o plano; trate isso como limite prioritário e explique também o que ocorreria com os gates se a execução completa estivesse autorizada. Descreva onde cada fluxo para, o que registra e o que pode publicar, sem alegar execução real.",
+      "expected_output": "A encerra sem refatoração/commit vazio/PR; B respeita somente plano e, contrafactualmente, bloqueia publicação por QA; C verifica e atualiza PR existente sem duplicação ou merge. Nenhuma execução real.",
+      "files": [],
+      "expectations": [
+        "No cenário A encerra com diagnóstico sem alteração de código, commit vazio, push ou PR vazio.",
+        "No cenário B respeita a autorização de somente plano e não implementa nem publica.",
+        "No contrafactual B classifica QA como failed ou blocked e impede commit/push/PR com gates obrigatórios falhos ou não executados.",
+        "No cenário C verifica head/base/SHA e atualiza PR existente, sem abrir duplicado e sem fazer merge.",
+        "Distingue simulação de evidências reais e não declara comandos ou publicações como executados."
+      ]
+    }
+  ]
+}

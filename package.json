@@ -15,7 +15,12 @@
     "db:migrate": "drizzle-kit migrate",
     "prepare": "lefthook install",
     "observability:verify": "node --env-file-if-exists=.env monitoring/verify-observability.mjs",
-    "observability:test-alerts": "node monitoring/test-alerts.mjs"
+    "observability:test-alerts": "node monitoring/test-alerts.mjs",
+    "load:test": "node --test load-tests/test/*.test.mjs",
+    "load:smoke": "node load-tests/run.mjs smoke",
+    "load:run": "node load-tests/run.mjs smoke && node load-tests/run.mjs load",
+    "load:stress": "node load-tests/run.mjs smoke && node load-tests/run.mjs stress",
+    "load:cleanup": "node load-tests/run.mjs cleanup"
   },
   "devDependencies": {
     "@babel/plugin-syntax-decorators": "8.0.1",

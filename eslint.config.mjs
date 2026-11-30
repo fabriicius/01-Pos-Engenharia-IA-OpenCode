@@ -30,4 +30,11 @@ export default [
       "no-unused-vars": "off",
     },
   },
+  {
+    files: ["load-tests/k6/**/*.js", "load-tests/k6/**/*.mjs"],
+    languageOptions: {
+      globals: { __ENV: "readonly", open: "readonly", console: "readonly" },
+    },
+    rules: { "turbo/no-undeclared-env-vars": "off" },
+  },
 ];

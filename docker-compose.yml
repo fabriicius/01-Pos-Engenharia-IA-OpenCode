@@ -49,12 +49,25 @@ services:
       API_INSTANCE: ${OTEL_SERVICE_INSTANCE_ID:-local-api}
     volumes:
       - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
+      - ./monitoring/runtime:/etc/alloy/load-targets:ro
       - alloy-data:/var/lib/alloy/data
     depends_on:
       - loki
       - tempo
       - mimir
     restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    profiles: ["load-test"]
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "100000"
+    restart: "no"
 
   grafana:
     image: grafana/grafana:12.2.0

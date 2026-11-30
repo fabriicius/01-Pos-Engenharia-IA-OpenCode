@@ -52,3 +52,16 @@ otelcol.exporter.otlp "tempo" {
     tls { insecure = true }
   }
 }
+
+// The runner publishes a target only while its owned load API is alive.
+discovery.file "load_test" {
+  files = ["/etc/alloy/load-targets/*.json"]
+  refresh_interval = "5s"
+}
+prometheus.scrape "load_test" {
+  targets = discovery.file.load_test.targets
+  honor_labels = true
+  scrape_interval = "15s"
+  scrape_timeout = "5s"
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}

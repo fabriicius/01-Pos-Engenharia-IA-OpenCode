@@ -1,3 +1,5 @@
+import { ConfigService } from "@nestjs/config";
+import { listenPort } from "./listen-port";
 import { NestFactory } from "@nestjs/core";
 import { DatabaseClient } from "./auth/infrastructure/database";
 import { AppModule } from "./app.module";
@@ -10,7 +12,10 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
   await app.get(ObservabilityService).start();
   app.get(DatabaseClient).startMonitoring();
-  await app.listen(3000);
+  await app.listen(
+    listenPort(app.get(ConfigService).get<string>("PORT")),
+    app.get(ConfigService).get<string>("HOST") ?? "0.0.0.0",
+  );
 }
 
 void bootstrap();
