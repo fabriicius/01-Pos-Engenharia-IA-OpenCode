@@ -2,7 +2,7 @@
 
 ## Start and inspect
 
-With the existing local PostgreSQL available, run `npm run dev` and `docker compose up -d`. Open [API Observability](http://localhost:3002/d/fabricius-api-observability) in **Observability**. The initial window is one hour with 30-second refresh. The dashboard has 39 content panels plus eight section rows. Definitions are read-only in Grafana because provisioning is the source of truth.
+Run `npm run infra:up` and `npm run db:migrate` for standalone PostgreSQL and monitoring, then `npm run dev`. Open [API Observability](http://localhost:3002/d/fabricius-api-observability) in **Observability**. The initial window is one hour with 30-second refresh. The dashboard has 39 content panels plus eight section rows. Definitions are read-only in Grafana because provisioning is the source of truth.
 
 Alloy scrapes every 15 seconds. Rates need at least two scrapes; no traffic leaves response fractions/percentiles undefined. `GET /` is an application endpoint, so explicit smoke requests count as traffic. The metrics listener and database readiness probe do not count as application traffic. No sample workload runs automatically.
 
@@ -17,7 +17,7 @@ Alloy scrapes every 15 seconds. Rates need at least two scrapes; no traffic leav
 
 ## Configuration
 
-Use Node 22.15+ on the 22.x line, 24.x or 26+ (verified on 22.22.1), matching the pinned telemetry dependencies. The defaults work without new credentials. `.env.example` documents values. Compose reads root `.env`; the existing API ConfigModule reads `.env` relative to its working directory (normally `apps/api`). Supply custom values to both processes, for example with their environment or the API's local ignored `.env`; the Grafana MCP token is not an API telemetry credential.
+Use Node 22.15+ on the 22.x line, 24.x or 26+ (verified on 22.22.1), matching the pinned telemetry dependencies. The defaults work without new credentials. `.env.example` documents values. Compose and the API ConfigModule read repository root `.env`; exported process values retain precedence. Default API tests ignore the developer environment file. Database consumers share the optional `DATABASE_URL` override/local fallback; use an explicit local override for local verification if the development file points to a hosted server. The Grafana MCP token is not an API telemetry credential. PostgreSQL 17.12 runs in Compose on loopback 54322 with a dedicated persistent volume (ADR 0009).
 
 | Variable                      | Default                 | Meaning                                                         |
 | ----------------------------- | ----------------------- | --------------------------------------------------------------- |

@@ -11,9 +11,7 @@ import { Pool } from "pg";
 import { ObservabilityService } from "../../observability/observability.service";
 import { instrumentPgClient } from "../../observability/instrument-pg";
 import * as schema from "./schema";
-
-export const DEFAULT_DATABASE_URL =
-  "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+import { resolveDatabaseUrl } from "../../../../../scripts/database-config.cjs";
 
 export type Database = NodePgDatabase<typeof schema>;
 
@@ -38,8 +36,10 @@ export class DatabaseClient implements OnModuleDestroy {
   ) {
     this.pool = new Pool({
       connectionTimeoutMillis: 2000,
-      connectionString:
-        config.get<string>("DATABASE_URL") ?? DEFAULT_DATABASE_URL,
+      connectionString: resolveDatabaseUrl({
+        env: { DATABASE_URL: config.get<string>("DATABASE_URL") },
+        envFile: null,
+      }),
     });
     this.pool.on("connect", (client) => instrumentPgClient(client, telemetry));
     this.pool.on("error", () =>

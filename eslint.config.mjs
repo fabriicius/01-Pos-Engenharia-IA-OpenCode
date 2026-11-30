@@ -1,6 +1,6 @@
 import { config } from "@repo/eslint-config/base";
 
-const files = ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"];
+const files = ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs"];
 
 /** @type {import("eslint").Linter.Config[]} */
 export default [

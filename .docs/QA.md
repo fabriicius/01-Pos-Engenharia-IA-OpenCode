@@ -30,35 +30,46 @@ ESLint + Prettier are the chosen lint/format stack (ADR 0001); OXLint/OXFmt were
 
 ## Local infrastructure checks
 
-Requires Docker and the pinned Supabase CLI devDependency (`npm install`). Copy `.env.example` to `.env` first.
+Requires Docker with Compose and installed npm dependencies. Copy `.env.example` to root `.env` first. The standalone database is PostgreSQL 17.12. For an existing checkout follow the one-time cutover in README; old volumes are preserved and the replacement starts empty. If root `.env` intentionally targets another server, export the local `DATABASE_URL` for every live local validation command below.
 
 ```sh
-npm run infra:up      # supabase start && docker compose up -d
+npm run infra:up      # docker compose up -d --wait --wait-timeout 90
 npm run db:migrate    # drizzle-kit migrate (idempotent; run twice to verify)
-npm run infra:down    # supabase stop && docker compose down (volumes preserved)
+npm run infra:down    # docker compose --profile load-test down (volumes preserved)
 ```
 
 Probes after `infra:up`:
 
-| Check                                                       | Expected                                                |
-| ----------------------------------------------------------- | ------------------------------------------------------- |
-| `curl http://localhost:3000/`                               | `200 application/json` `{"message":"Hello World"}`      |
-| `curl http://localhost:3000/api/v1/does-not-exist`          | JSON `404`, API still up                                |
-| `curl http://localhost:5173/`                               | SPA shell; browser redirects to `/auth/sign-in`         |
-| `curl http://localhost:5173/auth/sign-up`                   | Public sign-up form                                     |
-| `curl http://localhost:5173/auth/sign-in`                   | Public sign-in form                                     |
-| `curl http://localhost:5173/auth/confirm-account`           | Public confirmation page; no token consumed by GET      |
-| `curl http://localhost:5173/auth/forgot-password`           | Public reset-request form                               |
-| `curl http://localhost:5173/auth/reset-password`            | Public reset form; no token consumed by GET             |
-| `curl http://localhost:5173/app/home`                       | SPA shell; browser redirects to sign-in without a token |
-| `curl http://localhost:3100/ready`                          | Loki ready                                              |
-| `curl http://localhost:3200/ready`                          | Tempo `ready`                                           |
-| `curl http://localhost:9009/ready`                          | Mimir `ready`                                           |
-| `curl -u admin:admin http://localhost:3002/api/health`      | Grafana database `ok`                                   |
-| `curl -u admin:admin http://localhost:3002/api/datasources` | Loki, Tempo, Mimir present                              |
-| `npx supabase status`                                       | Studio 54323, Postgres 54322                            |
-| `docker compose ps`                                         | Four LGTM containers running                            |
-| `docker volume ls` after `infra:down`                       | LGTM and Supabase volumes still present                 |
+| Check                                                                | Expected                                                |
+| -------------------------------------------------------------------- | ------------------------------------------------------- |
+| `curl http://localhost:3000/`                                        | `200 application/json` `{"message":"Hello World"}`      |
+| `curl http://localhost:3000/api/v1/does-not-exist`                   | JSON `404`, API still up                                |
+| `curl http://localhost:5173/`                                        | SPA shell; browser redirects to `/auth/sign-in`         |
+| `curl http://localhost:5173/auth/sign-up`                            | Public sign-up form                                     |
+| `curl http://localhost:5173/auth/sign-in`                            | Public sign-in form                                     |
+| `curl http://localhost:5173/auth/confirm-account`                    | Public confirmation page; no token consumed by GET      |
+| `curl http://localhost:5173/auth/forgot-password`                    | Public reset-request form                               |
+| `curl http://localhost:5173/auth/reset-password`                     | Public reset form; no token consumed by GET             |
+| `curl http://localhost:5173/app/home`                                | SPA shell; browser redirects to sign-in without a token |
+| `curl http://localhost:3100/ready`                                   | Loki ready                                              |
+| `curl http://localhost:3200/ready`                                   | Tempo `ready`                                           |
+| `curl http://localhost:9009/ready`                                   | Mimir `ready`                                           |
+| `curl -u admin:admin http://localhost:3002/api/health`               | Grafana database `ok`                                   |
+| `curl -u admin:admin http://localhost:3002/api/datasources`          | Loki, Tempo, Mimir present                              |
+| `docker compose exec -T postgres pg_isready -U postgres -d postgres` | PostgreSQL ready on loopback 54322                      |
+| `docker compose ps`                                                  | PostgreSQL healthy; LGTM and Alloy running              |
+| `docker volume ls` after `infra:down`                                | PostgreSQL and monitoring volumes still present         |
+
+### PostgreSQL replacement checks (spec 009)
+
+- Verify image/server version with `docker compose exec -T postgres psql -U postgres -d postgres -Atc "show server_version"`; expect 17.12. Run migrations twice and confirm existing records remain unchanged.
+- Verify optional URL precedence at the shared configuration seam using `npm run load:test`; these tests use temporary files and no live database. Default API tests ignore developer `.env`. Exported `DATABASE_URL` takes precedence over root `.env` for ordinary workspace and root workflows. An invalid explicit URL fails without falling back or printing credentials.
+- Run `RUN_DB_PROBE=1 npm run test -w api` against the explicitly selected local database; all six SQL probes must pass. Default suites keep the probes skipped and need no running database.
+- Create one uniquely identified disposable record, run `infra:down` and `infra:up`, verify it survives and remove only that record. Old Supabase and current database/monitoring volumes must remain present. Do not use volume deletion flags.
+- Check occupied-port failure in an isolated temporary Compose project: it must fail within the documented bound and leave the existing port owner and all persistent data untouched. The 90-second readiness window excludes time spent downloading images.
+- Run `npm run load:smoke` with a local URL and inspect the private generated report and owned-fixture cleanup. Both runner and isolated API must use the same database; remote run/cleanup targets must fail before any fixture write. Full load/stress runs are not required for this change.
+- Run `npx eslint scripts/database-config.cjs load-tests/*.mjs load-tests/test/*.mjs drizzle.config.ts --max-warnings 0` and format changed operator/config files as well as the standard TS/Markdown gate.
+- With API and monitoring running, run `npm run observability:verify`; check existing database readiness, pool, query and transaction signals. No new instrumentation or alert-rule changes are required.
 
 ### Sign-up checks
 

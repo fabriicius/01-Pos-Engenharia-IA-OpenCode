@@ -1,6 +1,6 @@
 # Foundation monorepo
 
-A Turborepo/npm-workspaces foundation for the expert platform. It contains a NestJS API (`GET /` plus `/api/v1/auth/*` for sign-up, sign-in, account confirmation, password-recovery requests, password reset and session validation), a React + Vite client with public `/auth/sign-up`, `/auth/sign-in`, `/auth/confirm-account`, `/auth/forgot-password` and `/auth/reset-password` pages, local Supabase Postgres, a Grafana LGTM stack, and reproducible quality commands.
+A Turborepo/npm-workspaces foundation for the expert platform. It contains a NestJS API (`GET /` plus `/api/v1/auth/*` for sign-up, sign-in, account confirmation, password-recovery requests, password reset and session validation), a React + Vite client with public `/auth/sign-up`, `/auth/sign-in`, `/auth/confirm-account`, `/auth/forgot-password` and `/auth/reset-password` pages, standalone PostgreSQL 17 in Docker Compose, a Grafana LGTM stack, and reproducible quality commands.
 
 Architectural decisions are recorded in [`.adrs/0001-foundation.md`](.adrs/0001-foundation.md), [`.adrs/0002-sign-up-conventions.md`](.adrs/0002-sign-up-conventions.md), [`.adrs/0003-sessions.md`](.adrs/0003-sessions.md), [`.adrs/0004-confirm-account.md`](.adrs/0004-confirm-account.md) [`.adrs/0005-forgot-password.md`](.adrs/0005-forgot-password.md), [`.adrs/0006-landing-route.md`](.adrs/0006-landing-route.md) and [`.adrs/0007-reset-password.md`](.adrs/0007-reset-password.md). Product direction lives in `.docs/BUSINESS.md`; engineering context lives in `.docs/`.
 
@@ -23,6 +23,8 @@ Requires Node `22.15+` on the 22.x line, 24.x, or 26+ (verified on `v22.22.1`), 
 ```sh
 npm install                 # also installs Lefthook hooks via prepare
 cp .env.example .env        # local-only defaults; never reuse in production
+npm run infra:up            # PostgreSQL + monitoring, readiness wait up to 90s
+npm run db:migrate          # recreate the application schema on the fresh database
 
 npm run dev                 # API on :3000, client on :5173
 curl http://localhost:3000/ # {"message":"Hello World"}
@@ -65,21 +67,40 @@ See [`.docs/QA.md`](.docs/QA.md) for the full list, recommended order and probes
 ## Local infrastructure
 
 ```sh
-npm run infra:up            # supabase start && docker compose up -d
+npm run infra:up            # docker compose up -d --wait --wait-timeout 90
 npm run db:migrate          # Drizzle migration (idempotent)
-npm run infra:down          # supabase stop && docker compose down; volumes preserved
+npm run infra:down          # docker compose --profile load-test down; volumes preserved
 ```
 
-| Service           | Port  | Notes                                                       |
-| ----------------- | ----- | ----------------------------------------------------------- |
-| Supabase Studio   | 54323 | Local dashboard                                             |
-| Supabase Postgres | 54322 | `DATABASE_URL` in `.env.example`                            |
-| Grafana           | 3002  | `admin`/`admin`; Loki, Tempo, Mimir datasources provisioned |
-| Loki              | 3100  | Logs                                                        |
-| Tempo             | 3200  | Traces                                                      |
-| Mimir             | 9009  | Metrics                                                     |
+| Service          | Port  | Notes                                                       |
+| ---------------- | ----- | ----------------------------------------------------------- |
+| PostgreSQL 17.12 | 54322 | Loopback only; `DATABASE_URL` in `.env.example`             |
+| Grafana          | 3002  | `admin`/`admin`; Loki, Tempo, Mimir datasources provisioned |
+| Loki             | 3100  | Logs                                                        |
+| Tempo            | 3200  | Traces                                                      |
+| Mimir            | 9009  | Metrics                                                     |
 
-Configuration lives in `supabase/config.toml`, `docker-compose.yml`, `monitoring/`, `grafana/provisioning/`, `drizzle.config.ts` and `drizzle/`. `.env.example` carries development-only defaults; do not use them in production.
+Configuration lives in `docker-compose.yml`, `monitoring/`, `grafana/provisioning/`, `drizzle.config.ts` and `drizzle/`. `.env.example` carries development-only defaults; do not use them in production.
+
+### Database configuration and persistence
+
+`DATABASE_URL` is the only operator-facing database connection setting. API, Drizzle migrations, opt-in SQL probes and load commands use an exported value first, then the repository root `.env`, then `postgresql://postgres:postgres@127.0.0.1:54322/postgres`. Explicit empty or malformed values fail instead of selecting another database. The API loads root `.env` independently of its workspace directory; default tests ignore that file. Exported settings retain precedence.
+
+Compose always initializes its own local database with development-only `postgres` user/password/database, independently of a hosted `DATABASE_URL` override. It binds `127.0.0.1:54322` and stores data in the new `postgres-data` named volume. Startup waits up to 90 seconds for readiness (image pulls happen before this readiness window). `infra:down` includes the optional Mailpit profile so stopped capture containers do not retain a deleted network; it preserves database and monitoring volumes. Migrations are explicit; startup never migrates, resets or imports data automatically.
+
+Inspect the local database with `docker compose exec postgres psql -U postgres -d postgres`. Preserve JWT, email, client and monitoring settings. Remove obsolete `POSTGRES_PASSWORD`, `DATABASE_URL_POOLED`, `POSTGRES_URL` and `PRISMA_DATABASE_URL` entries from existing ignored `.env` files; do not change an intentional `DATABASE_URL` override or commit secrets. Use an explicit local `DATABASE_URL` when validating the replacement if your root environment points elsewhere.
+
+### One-time cutover from the former Supabase stack
+
+Historical checkouts may still have this project's old stack running on 54322. Before upgrading, run the formerly installed `supabase stop --project-id coders-module-4-fabricius` from that checkout; keep the CLI's default backup behavior. If upgrading first, a one-time `npx --yes supabase@3.3.0 stop --project-id coders-module-4-fabricius` provides the same legacy cleanup. This is a cutover tool only; normal installation and infrastructure commands have no Supabase dependency. Confirm the project identifier matches your legacy stack before stopping it.
+
+Then install current dependencies, run `npm run infra:up` and apply migrations. The replacement starts empty: it does not reuse Supabase volumes or import old records. Preserve old volumes for deliberate recovery; do not use volume-deletion flags or remove unrelated Docker resources. Rollback restores the old code/config/dependencies and old stack after stopping the replacement. Records written only to the new database do not automatically return to the old one. See [ADR 0009](.adrs/0009-native-postgresql.md).
+
+### Local load smoke
+
+Run `npm run load:test` for runner/configuration tests. With local infrastructure and migrations ready, run `npm run load:smoke` for the bounded authentication journey through the isolated API and Mailpit. The runner and isolated API share the selected database URL; non-loopback targets and host query overrides are refused before run/cleanup writes. API and migration commands continue supporting hosted PostgreSQL. To test locally while preserving a hosted root configuration, prefix the command with `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
+
+Private generated reports live under ignored `output/load-tests/`. Normal cleanup deletes only owned fixtures/messages; follow a report's cleanup retry instruction if interrupted. No full load/stress campaign runs automatically.
 
 ### Grafana MCP
 

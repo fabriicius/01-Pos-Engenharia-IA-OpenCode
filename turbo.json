@@ -1,6 +1,8 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
+  "globalEnv": ["NODE_ENV"],
+  "globalDependencies": ["scripts/database-config.*", ".env"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -16,8 +18,11 @@
     "code:fix": {
       "cache": false
     },
-    "test": {},
+    "test": {
+      "env": ["DATABASE_URL", "RUN_DB_PROBE"]
+    },
     "dev": {
+      "passThroughEnv": ["DATABASE_URL"],
       "cache": false,
       "persistent": true
     }

@@ -38,8 +38,8 @@ npm run types:check  # alias of check-types
 npm run code:fix     # turbo code:fix (mutating: eslint --fix + Prettier)
 npm run test         # turbo test (Vitest: HTTP + client render seams)
 npm run format       # prettier --write "**/*.{ts,tsx,md}"
-npm run infra:up     # supabase start && docker compose up -d
-npm run infra:down   # supabase stop && docker compose down (preserves volumes)
+npm run infra:up     # docker compose up -d --wait --wait-timeout 90
+npm run infra:down   # docker compose --profile load-test down (preserves volumes)
 npm run db:migrate   # drizzle-kit migrate
 npm run observability:verify       # live dashboard queries / provisioning / rule health
 npm run observability:test-alerts  # isolated rule fixtures in Docker
@@ -61,9 +61,9 @@ npm run observability:test-alerts  # isolated rule fixtures in Docker
 | bcrypt             | Password hashing (cost 12) and comparison            | [current] |
 | jsonwebtoken       | HS256 access tokens with 24-hour expiry              | [current] |
 | Nodemailer         | Mailtrap SMTP adapter                                | [current] |
-| Supabase CLI       | Pinned devDependency; local Postgres                 | [current] |
+| PostgreSQL 17.12   | Official pinned container; standalone local database | [current] |
 | Drizzle Kit/ORM    | Migration application and schema tooling             | [current] |
-| Docker Compose     | Loki, Grafana, Tempo, Mimir (LGTM) and Alloy         | [current] |
+| Docker Compose     | PostgreSQL, Loki, Grafana, Tempo, Mimir and Alloy    | [current] |
 | Lefthook           | Local `pre-commit` / `commit-msg` hooks              | [current] |
 | lint-staged        | Format/lint staged files on commit                   | [current] |
 | Commitlint         | Conventional Commits enforcement                     | [current] |
@@ -77,11 +77,12 @@ npm run observability:test-alerts  # isolated rule fixtures in Docker
 | Grafana             | 3002  | Loki (default), Tempo, Mimir datasources provisioned                                                                                                                  |
 | Loki                | 3100  | Logs                                                                                                                                                                  |
 | Tempo               | 3200  | Traces                                                                                                                                                                |
-| Supabase Studio     | 54323 | Local dashboard                                                                                                                                                       |
-| Supabase Postgres   | 54322 | `DATABASE_URL` target for `db:migrate`                                                                                                                                |
+| PostgreSQL 17.12    | 54322 | `DATABASE_URL` target for `db:migrate`                                                                                                                                |
 | Mimir               | 9009  | Metrics                                                                                                                                                               |
 
-Local defaults live in `.env.example`; copy it to `.env` before starting the stack. These credentials are development-only.
+Local defaults live in `.env.example`; copy it to root `.env` before starting the stack. These credentials are development-only. PostgreSQL binds only `127.0.0.1:54322`, uses a dedicated `postgres-data` volume and a `pg_isready` health check; startup waits up to 90 seconds for readiness. Shutdown preserves all named volumes. Mailpit remains opt-in through the `load-test` Compose profile.
+
+The shared `scripts/database-config.cjs` configuration boundary selects exported `DATABASE_URL`, then root `.env`, then the existing local URL. API configuration explicitly locates root `.env`; default tests ignore it. Drizzle, opt-in SQL probes and the local load runner use the same URL policy. Explicit invalid URLs fail with sanitized diagnostics; hosted URLs remain supported by ordinary application/migration commands, while benchmark run and cleanup refuse remote targets. Compose bootstrap values are fixed local defaults, independent of the connection override. Turbo forwards the database override to dev and hashes the relevant test environment and shared configuration inputs. No new workspace package or schema change is needed. ADR 0009 supersedes the former Supabase infrastructure choice; the fresh-database cutover and rollback are documented in README.
 
 ### Authentication slice (current)
 

@@ -1,5 +1,7 @@
 # ADR 0001 — Foundation layout and lint/format stack
 
+> Historical infrastructure note: local Supabase references below are superseded by [ADR 0009](0009-native-postgresql.md). Current commands use standalone PostgreSQL through Docker Compose; the original decisions and verification remain recorded here.
+
 - **Status:** accepted
 - **Date:** 2026-11-23
 - **Spec:** `specs/000-foundation.md`

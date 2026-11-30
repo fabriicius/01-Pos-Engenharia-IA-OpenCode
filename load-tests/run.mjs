@@ -7,7 +7,12 @@ import { resolve, join, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { Pool } from "pg";
-import { buildConfig, DATABASE_URL, K6_IMAGE, ROUTES } from "./config.mjs";
+import {
+  buildConfig,
+  getLocalDatabaseUrl,
+  K6_IMAGE,
+  ROUTES,
+} from "./config.mjs";
 import {
   command,
   freePort,
@@ -21,10 +26,8 @@ import { prometheus, verifyTelemetry } from "./telemetry.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = join(root, "output/load-tests");
-const pool = new Pool({
-  connectionString: DATABASE_URL,
-  connectionTimeoutMillis: 2000,
-});
+let pool;
+let databaseUrl;
 async function save(path, value) {
   await writeFile(path, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
 }
@@ -46,7 +49,11 @@ async function cleanupOnly(directory) {
 }
 async function main() {
   if (process.argv[2] === "cleanup") {
-    await cleanupOnly(process.argv[3]);
+    await cleanupOnly(process.argv[3]).catch(() => {
+      throw new Error(
+        "Owned load cleanup failed; check local services and the ownership manifest",
+      );
+    });
     return;
   }
   const config = {
@@ -105,7 +112,11 @@ async function main() {
     );
     await freePort(3001);
     await freePort(config.metricsPort);
-    await pool.query("SELECT 1");
+    await pool.query("SELECT 1").catch(() => {
+      throw new Error(
+        "Unable to connect to the configured local PostgreSQL database",
+      );
+    });
     await required("docker", ["info", "--format", "{{.ServerVersion}}"]);
     await required("npm", ["run", "build", "-w", "api"]);
     await required("docker", [
@@ -137,7 +148,7 @@ async function main() {
         OTEL_SERVICE_INSTANCE_ID: "k6-api",
         OBSERVABILITY_ENABLED: "true",
         OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4318",
-        DATABASE_URL,
+        DATABASE_URL: databaseUrl,
         EMAIL_PROVIDER: "mailtrap",
         MAILTRAP_HOST: "127.0.0.1",
         MAILTRAP_PORT: "1025",
@@ -309,7 +320,8 @@ async function main() {
       report.cleanup = await cleanOwned(pool, config, directory, config.retain);
     } catch (error) {
       report.cleanup = {
-        error: error.message,
+        error:
+          "Owned load cleanup failed; check local services and the ownership manifest",
         retry: `node load-tests/run.mjs cleanup ${directory}`,
       };
       process.exitCode = 1;
@@ -332,10 +344,15 @@ async function main() {
   }
 }
 try {
+  databaseUrl = getLocalDatabaseUrl();
+  pool = new Pool({
+    connectionString: databaseUrl,
+    connectionTimeoutMillis: 2000,
+  });
   await main();
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
 } finally {
-  await pool.end();
+  await pool?.end();
 }

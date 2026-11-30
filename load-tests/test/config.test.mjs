@@ -1,6 +1,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConfig, ownedEmail, validateOwnedRows } from "../config.mjs";
+import {
+  buildConfig,
+  ownedEmail,
+  validateOwnedRows,
+  getLocalDatabaseUrl,
+} from "../config.mjs";
+
+test("load database selection accepts loopback overrides and refuses remote targets", () => {
+  assert.equal(
+    getLocalDatabaseUrl({
+      env: {
+        DATABASE_URL: "postgres://tester:secret@localhost:5544/benchmark",
+      },
+      envFile: null,
+    }),
+    "postgres://tester:secret@localhost:5544/benchmark",
+  );
+  for (const value of [
+    "postgres://user:secret@db.example.com/db",
+    "postgres://user:secret@localhost/db?host=db.example.com",
+  ]) {
+    assert.throws(
+      () =>
+        getLocalDatabaseUrl({ env: { DATABASE_URL: value }, envFile: null }),
+      /^Error: Load tests require a loopback PostgreSQL DATABASE_URL$/,
+    );
+  }
+});
 
 test("profiles retain approved duration and concurrency limits", () => {
   const config = buildConfig(["stress"]);

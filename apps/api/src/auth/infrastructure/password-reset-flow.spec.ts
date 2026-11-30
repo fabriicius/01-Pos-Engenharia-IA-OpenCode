@@ -1,3 +1,4 @@
+import { resolveDatabaseUrl } from "../../../../../scripts/database-config.cjs";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -9,7 +10,6 @@ import { DrizzlePasswordResetTokenRepository } from "./password-reset-token.repo
 import { Transaction } from "./database";
 import { passwordResetTokens, users } from "./schema";
 
-// eslint-disable-next-line turbo/no-undeclared-env-vars -- opt-in local DB probe
 const RUN_DB_PROBE = process.env.RUN_DB_PROBE === "1";
 
 describe.skipIf(!RUN_DB_PROBE)(
@@ -23,10 +23,7 @@ describe.skipIf(!RUN_DB_PROBE)(
 
     beforeAll(async () => {
       pool = new Pool({
-        connectionString:
-          // eslint-disable-next-line turbo/no-undeclared-env-vars -- opt-in local DB probe
-          process.env.DATABASE_URL ??
-          "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+        connectionString: resolveDatabaseUrl(),
       });
       const db = drizzle(pool, {
         schema: { users, passwordResetTokens },

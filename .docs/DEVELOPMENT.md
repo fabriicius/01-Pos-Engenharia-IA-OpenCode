@@ -17,7 +17,8 @@
 - Lint with ESLint 10 and format with Prettier; `npm run code:fix` runs both with `--fix`/write. OXLint/OXFmt are not used (ADR 0001). For TypeScript files, ESLint's `no-undef` rule is disabled because `check-types` resolves identifiers and globals more accurately than the Babel parser (ADR 0002).
 - Type-check with TypeScript through `npm run check-types` or its alias `npm run types:check`.
 - Test with Vitest (`npm run test`); the API uses Supertest against `AppModule` plus use-case unit tests with in-memory ports, the client uses React Testing Library in jsdom.
-- Local infra: `npm run infra:up` (Supabase + LGTM), `npm run db:migrate`, `npm run infra:down`. Copy `.env.example` to `.env` first.
+- Local infra: `npm run infra:up` (standalone PostgreSQL 17.12 + LGTM/Alloy; waits up to 90 seconds for readiness), `npm run db:migrate`, `npm run infra:down`. Copy `.env.example` to `.env` first.
+- Database configuration uses only `DATABASE_URL`: exported value, then root `.env`, then the existing loopback default. Explicit invalid values fail without fallback. Preserve unrelated environment settings; default tests ignore the development file. `scripts/database-config.cjs` is shared by native PostgreSQL consumers without a new workspace package. The local benchmark refuses non-loopback database targets. See ADR 0009 and README for cutover and volume-preserving rollback.
 - API dev uses `tsc --watch` + `node --watch-path=dist` via `apps/api/dev.mjs`; do not replace it with `tsx`, which drops the decorator metadata Nest needs for DI and DTO validation (D-16).
 - Hooks: Lefthook runs lint-staged on `pre-commit` and Commitlint on `commit-msg`; use Conventional Commits.
 - Before declaring work done, run applicable checks from `QA.md`.

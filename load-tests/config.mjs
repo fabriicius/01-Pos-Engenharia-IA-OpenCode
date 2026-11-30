@@ -1,9 +1,20 @@
 import { randomUUID } from "node:crypto";
+import { URL } from "node:url";
+import { resolveDatabaseUrl } from "../scripts/database-config.cjs";
 
 export const K6_IMAGE = "grafana/k6:2.4.0";
 export const MAILPIT_IMAGE = "axllent/mailpit:v1.34.0";
-export const DATABASE_URL =
-  "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+export function getLocalDatabaseUrl(options) {
+  const value = resolveDatabaseUrl(options);
+  const url = new URL(value);
+  if (
+    !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname.toLowerCase()) ||
+    url.searchParams.has("host") ||
+    url.searchParams.has("hostaddr")
+  )
+    throw new Error("Load tests require a loopback PostgreSQL DATABASE_URL");
+  return value;
+}
 export const ROUTES = [
   "/",
   "/api/v1/auth/sign-up",
