@@ -13,7 +13,7 @@ A spec is a set of decisions an implementer can execute without guessing. This s
 ## 1. Derive the spec name
 
 - Read the argument. Accept a name, a slug, or a free-form idea.
-- Convert the subject into a short kebab-case slug (for example `user-export`, `supabase-local-infra`).
+- Convert the subject into a short kebab-case slug (for example `user-export`, `native-postgresql`). Examples are names, not assumptions about the project's current stack.
 - State the slug and let the user correct it before delegating.
 - Check `specs/`. If `specs/<slug>.md` already exists, do not overwrite it silently: ask whether to refine it instead (hand off to `refine-spec`) or pick a different name.
 - If the request is too vague to name, ask one short question. Do not invent a subject.
@@ -26,7 +26,10 @@ Pass along:
 
 - the derived slug,
 - the user's prompt verbatim — do not paraphrase away constraints,
-- any file paths, links, or acceptance signals the user mentioned.
+- any file paths, links, or acceptance signals the user mentioned,
+- the requirement to read `.docs/ARCHITECTURE.md` and `.docs/QA.md`, verify their relevant claims against code/config, and distinguish the implemented stack from the proposed change. Use current ADRs when older specs describe superseded infrastructure.
+
+For changes to infrastructure, environment variables, architecture or operator commands, have the spec name the corresponding updates to `.docs/ARCHITECTURE.md` and `.docs/QA.md` in its implementation scope. Creating a spec records those future updates; it does not make the proposed behavior current documentation before implementation.
 
 Then step back. Do not run the interview yourself, do not answer its questions on the user's behalf, and do not write the spec file in parallel. Its deeper guidance lives in `.agents/skills/feature-concept/references/`, and the canonical skeleton it writes is `specs/_template.md`.
 
@@ -37,7 +40,8 @@ After `feature-concept` finishes, confirm `specs/<slug>.md` exists and that it:
 - follows the structure in `specs/_template.md`, with no unfilled `TODO`, `TBD`, or `<...>` placeholders,
 - has acceptance criteria in `Given / When / Then` form,
 - carries an honest `Status` — `ready-for-implementation` only when nothing material is open,
-- marks inapplicable sections as `Not applicable — <reason>` instead of leaving them empty.
+- marks inapplicable sections as `Not applicable — <reason>` instead of leaving them empty,
+- uses the current architecture and real QA commands as its baseline, and includes documentation updates when the proposed implementation changes them. Planned commands or services must be labeled as target behavior.
 
 If any of these are missing, call `feature-concept` again with that specific gap instead of patching the file yourself.
 

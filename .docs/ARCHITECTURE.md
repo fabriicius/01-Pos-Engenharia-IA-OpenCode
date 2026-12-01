@@ -43,6 +43,11 @@ npm run infra:down   # docker compose --profile load-test down (preserves volume
 npm run db:migrate   # drizzle-kit migrate
 npm run observability:verify       # live dashboard queries / provisioning / rule health
 npm run observability:test-alerts  # isolated rule fixtures in Docker
+npm run load:test       # database configuration and load-runner tests, no live DB required
+npm run load:smoke      # one local authentication journey with isolated API + Mailpit
+npm run load:run        # smoke, then bounded load profile
+npm run load:stress     # smoke, then bounded stress profile
+npm run load:cleanup -- output/load-tests/RUN_DIRECTORY  # retry owned-fixture cleanup
 ```
 
 `code:fix` is registered with `"cache": false` in `turbo.json` because it mutates source files. `types:check` and `check-types` run the same workspace checks. `apps/api` dev runs `node dev.mjs`, which compiles with `tsc --watch` and restarts the built app with `node --watch-path=dist`; this preserves `emitDecoratorMetadata` for Nest DI and DTO validation (D-16 in `.adrs/0001-foundation.md`).
@@ -79,10 +84,26 @@ npm run observability:test-alerts  # isolated rule fixtures in Docker
 | Tempo               | 3200  | Traces                                                                                                                                                                |
 | PostgreSQL 17.12    | 54322 | `DATABASE_URL` target for `db:migrate`                                                                                                                                |
 | Mimir               | 9009  | Metrics                                                                                                                                                               |
+| Mailpit SMTP        | 1025  | Loopback only; optional `load-test` profile for captured test email                                                                                                   |
+| Mailpit UI/API      | 8025  | Loopback only; same optional profile                                                                                                                                  |
+| Load-test API       | 3001  | Loopback only; temporary runner-owned API, separate from development API                                                                                              |
+| Load-test metrics   | 9465  | Temporary API metrics listener scraped through Alloy during a run                                                                                                     |
+
+### Database configuration and lifecycle (current)
 
 Local defaults live in `.env.example`; copy it to root `.env` before starting the stack. These credentials are development-only. PostgreSQL binds only `127.0.0.1:54322`, uses a dedicated `postgres-data` volume and a `pg_isready` health check; startup waits up to 90 seconds for readiness. Shutdown preserves all named volumes. Mailpit remains opt-in through the `load-test` Compose profile.
 
 The shared `scripts/database-config.cjs` configuration boundary selects exported `DATABASE_URL`, then root `.env`, then the existing local URL. API configuration explicitly locates root `.env`; default tests ignore it. Drizzle, opt-in SQL probes and the local load runner use the same URL policy. Explicit invalid URLs fail with sanitized diagnostics; hosted URLs remain supported by ordinary application/migration commands, while benchmark run and cleanup refuse remote targets. Compose bootstrap values are fixed local defaults, independent of the connection override. Turbo forwards the database override to dev and hashes the relevant test environment and shared configuration inputs. No new workspace package or schema change is needed. ADR 0009 supersedes the former Supabase infrastructure choice; the fresh-database cutover and rollback are documented in README.
+
+`DATABASE_URL` is the sole operator-facing database connection variable; the fallback is `postgresql://postgres:postgres@127.0.0.1:54322/postgres`. Changing that URL selects the target for migrations and application clients; it does not reconfigure or provision the Compose database. Local QA explicitly exports the loopback URL before database operations, without editing the developer's root `.env`. See the local infrastructure commands in [QA.md](QA.md#local-infrastructure-checks).
+
+`infra:up` does not apply migrations or reset data. `infra:down` includes the optional `load-test` profile so Mailpit is removed with the network, while PostgreSQL and monitoring named volumes remain available for the next startup.
+
+### Local load tooling (current)
+
+`load-tests/run.mjs` owns bounded k6 runs, an isolated API on port 3001, temporary Alloy discovery and fixture cleanup. `load-tests/config.mjs` defines the profiles and local database target policy; `load-tests/cleanup.mjs` validates exact run ownership before deleting records or captured messages. The runner and its API receive the same effective database URL. Normal run and cleanup commands reject non-loopback targets and host query overrides before fixture writes.
+
+The runner uses `grafana/k6:2.4.0` and the optional Compose `axllent/mailpit:v1.34.0` service. Its telemetry labels are `environment=load-test` and `instance=k6-api`. Reports, manifests and private logs stay under ignored `output/load-tests/`; transient scrape descriptors stay under ignored `monitoring/runtime/`. Full load/stress runs are explicit operator commands, not part of the default unit test suite. See [QA.md](QA.md#local-load-checks) for prerequisites and verification.
 
 ### Authentication slice (current)
 
