@@ -1,7 +1,7 @@
 # Implementation plan — Professional UI redesign of all existing pages
 
 - **Spec:** specs/010-ui-redesign.md
-- **Status:** approved
+- **Status:** done
 - **Created:** 2026-12-12
 
 ## Objective

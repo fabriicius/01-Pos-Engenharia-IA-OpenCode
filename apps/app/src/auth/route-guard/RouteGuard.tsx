@@ -1,7 +1,23 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
+import { Button } from "@repo/ui/components/button";
+import { Spinner } from "@repo/ui/components/spinner";
 import { apiFetch, hasAuthToken } from "../api-client";
+import { StatusMessage } from "../../components/StatusMessage";
+import { Wordmark } from "../../components/Wordmark";
+
+/** Centered, branded frame for the session-check states. */
+function GuardFrame({ children }: { children: ReactNode }) {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-10 px-6">
+      <Wordmark />
+      <div className="flex w-full max-w-sm flex-col items-center gap-5">
+        {children}
+      </div>
+    </main>
+  );
+}
 
 type GuardState =
   "checking" | "authenticated" | "unauthenticated" | "unavailable";
@@ -54,26 +70,36 @@ export function RouteGuard({ children }: { children: ReactNode }) {
 
   if (state === "checking") {
     return (
-      <main className="route-guard-status" role="status">
-        Checking your session…
-      </main>
+      <GuardFrame>
+        <p
+          role="status"
+          className="flex items-center gap-3 text-[0.9375rem] text-muted-foreground"
+        >
+          <Spinner role={undefined} aria-label={undefined} aria-hidden="true" />
+          Checking your session…
+        </p>
+      </GuardFrame>
     );
   }
 
   if (state === "unavailable") {
     return (
-      <main className="route-guard-status" role="alert">
-        <p>Unable to verify your session.</p>
-        <button
+      <GuardFrame>
+        <StatusMessage tone="error">
+          Unable to verify your session.
+        </StatusMessage>
+        <Button
           type="button"
+          variant="outline"
+          className="h-11 px-6"
           onClick={() => {
             setState("checking");
             setAttempt((value) => value + 1);
           }}
         >
           Retry
-        </button>
-      </main>
+        </Button>
+      </GuardFrame>
     );
   }
 

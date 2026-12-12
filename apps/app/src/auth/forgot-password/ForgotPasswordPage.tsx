@@ -1,7 +1,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Field, FieldGroup, FieldLabel } from "@repo/ui/components/field";
+import { FormInput } from "../../components/FormInput";
+import { SubmitButton } from "../../components/SubmitButton";
 import { apiFetch, extractErrorMessage } from "../api-client";
+import { AuthHeading, AuthLayout } from "../layout/AuthLayout";
+import { StatusMessage } from "../../components/StatusMessage";
+import { TextLink } from "../../components/TextLink";
 
 const GENERIC_SUCCESS =
   "If an account exists for that email, a password reset link has been sent.";
@@ -46,43 +51,49 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <main className="forgot-password-page">
-      <h1>Forgot password</h1>
+    <AuthLayout>
+      <AuthHeading
+        title="Forgot password"
+        description="Enter the email you signed up with and we will send you a link to choose a new password."
+      />
 
       {status === "success" ? (
-        <>
-          <p className="success-message" role="status">
-            {GENERIC_SUCCESS}
-          </p>
-          <p>
-            <Link to="/auth/sign-in">Back to sign in</Link>
-          </p>
-        </>
+        <StatusMessage tone="success">{GENERIC_SUCCESS}</StatusMessage>
       ) : (
         <form onSubmit={(event) => void handleSubmit(event)}>
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              aria-describedby={error === null ? undefined : "form-error"}
-              required
-            />
-          </div>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="email">Email</FieldLabel>
+              <FormInput
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                spellCheck={false}
+                aria-describedby={error === null ? undefined : "form-error"}
+                required
+              />
+            </Field>
 
-          {error !== null && (
-            <p id="form-error" className="field-error" role="alert">
-              {error}
-            </p>
-          )}
+            {error !== null && (
+              <StatusMessage tone="error" id="form-error">
+                {error}
+              </StatusMessage>
+            )}
 
-          <button type="submit" disabled={status === "submitting"}>
-            {status === "submitting" ? "Sending link…" : "Send reset link"}
-          </button>
+            <SubmitButton
+              pending={status === "submitting"}
+              pendingLabel="Sending link…"
+            >
+              Send reset link
+            </SubmitButton>
+          </FieldGroup>
         </form>
       )}
-    </main>
+
+      <p className="mt-8 text-sm">
+        <TextLink to="/auth/sign-in">Back to sign in</TextLink>
+      </p>
+    </AuthLayout>
   );
 }

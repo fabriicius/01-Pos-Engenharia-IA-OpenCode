@@ -1,7 +1,18 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@repo/ui/components/field";
+import { FormInput } from "../../components/FormInput";
+import { SubmitButton } from "../../components/SubmitButton";
 import { apiFetch, clearAuthToken, extractErrorMessage } from "../api-client";
+import { AuthHeading, AuthLayout } from "../layout/AuthLayout";
+import { StatusMessage } from "../../components/StatusMessage";
+import { TextLink } from "../../components/TextLink";
 
 const MIN_PASSWORD_LENGTH = 8;
 const INVALID_LINK_MESSAGE =
@@ -73,71 +84,85 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <main className="reset-password-page">
-      <h1>Reset password</h1>
+    <AuthLayout>
+      <AuthHeading
+        title="Reset password"
+        description={
+          linkInvalid
+            ? undefined
+            : "Choose a new password. Signing in again will be required on every device."
+        }
+      />
 
       {linkInvalid ? (
-        <>
-          <p className="field-error" role="alert">
-            {INVALID_LINK_MESSAGE}
-          </p>
-          <p>
-            <Link to="/auth/forgot-password">Request a new link</Link>
-          </p>
-          <p>
-            <Link to="/auth/sign-in">Back to sign in</Link>
-          </p>
-        </>
+        <div className="flex flex-col gap-6">
+          <StatusMessage tone="error">{INVALID_LINK_MESSAGE}</StatusMessage>
+          <div className="flex flex-col gap-3 text-sm">
+            <TextLink to="/auth/forgot-password" className="self-start">
+              Request a new link
+            </TextLink>
+            <TextLink to="/auth/sign-in" className="self-start">
+              Back to sign in
+            </TextLink>
+          </div>
+        </div>
       ) : (
         <>
           <form onSubmit={(event) => void handleSubmit(event)}>
-            <div className="field">
-              <label htmlFor="password">New password</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={MIN_PASSWORD_LENGTH}
-                aria-describedby={
-                  error === null ? "password-hint" : "password-hint form-error"
-                }
-                required
-              />
-              <p id="password-hint" className="hint">
-                Use at least 8 characters.
-              </p>
-            </div>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="password">New password</FieldLabel>
+                <FormInput
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LENGTH}
+                  aria-describedby={
+                    error === null
+                      ? "password-hint"
+                      : "password-hint form-error"
+                  }
+                  required
+                />
+                <FieldDescription id="password-hint">
+                  Use at least 8 characters.
+                </FieldDescription>
+              </Field>
 
-            <div className="field">
-              <label htmlFor="confirmPassword">Confirm password</label>
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                aria-describedby={error === null ? undefined : "form-error"}
-                required
-              />
-            </div>
+              <Field>
+                <FieldLabel htmlFor="confirmPassword">
+                  Confirm password
+                </FieldLabel>
+                <FormInput
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  aria-describedby={error === null ? undefined : "form-error"}
+                  required
+                />
+              </Field>
 
-            {error !== null && (
-              <p id="form-error" className="field-error" role="alert">
-                {error}
-              </p>
-            )}
+              {error !== null && (
+                <StatusMessage tone="error" id="form-error">
+                  {error}
+                </StatusMessage>
+              )}
 
-            <button type="submit" disabled={status === "submitting"}>
-              {status === "submitting"
-                ? "Resetting password…"
-                : "Reset password"}
-            </button>
+              <SubmitButton
+                pending={status === "submitting"}
+                pendingLabel="Resetting password…"
+              >
+                Reset password
+              </SubmitButton>
+            </FieldGroup>
           </form>
-          <p>
-            <Link to="/auth/sign-in">Back to sign in</Link>
+          <p className="mt-8 text-sm">
+            <TextLink to="/auth/sign-in">Back to sign in</TextLink>
           </p>
         </>
       )}
-    </main>
+    </AuthLayout>
   );
 }

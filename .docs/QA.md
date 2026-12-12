@@ -100,7 +100,7 @@ After all live checks are finished, stop the stack with `npm run infra:down` (`d
 
 After `npm run infra:up` and `npm run db:migrate` (with `npm run dev` running):
 
-1. Open `/auth/sign-up` — five labelled fields in keyboard order, an 8-character hint, visible focus and no dark mode.
+1. Open `/auth/sign-up` — five labelled fields in keyboard order, an 8-character hint, visible focus and the dark Expert Studio theme (spec 010).
 2. Submit mismatched passwords — an inline `role="alert"` message appears and no request is sent.
 3. Submit valid values — the button reads "Creating account…" while in flight, then the page stays on `/auth/sign-up` with "Check your email to confirm your account."
 4. With no credentials for the selected provider, stdout contains the fallback warning and the full "Confirm your account" message with an `{APP_URL}/auth/confirm-account?token={TOKEN}` link.
@@ -173,6 +173,20 @@ After `npm run infra:up`, `npm run db:migrate` and a confirmed account (sign up 
 6. Sign in from a second browser profile, then reload `/app/home` in the first — the first token is rejected with 401, `auth_token` is cleared and the browser redirects to `/auth/sign-in` without private content. A password reset revokes earlier tokens the same way.
 7. Stop the API (or block `localhost:3000`) with a token stored and open `/app/home` — "Unable to verify your session." (`role="alert"`) and a keyboard-reachable "Retry" button appear, and `auth_token` stays in `localStorage`. Restore the API, Tab to Retry (visible focus), press it — the page renders after a successful check.
 8. Re-run `npm run db:migrate` and re-check `GET /`, `/`, sign-up, sign-in, confirmation, forgot-password, reset-password and `/auth/me`; earlier contracts and the client-only guard boundary remain intact.
+
+### UI redesign checks (spec 010)
+
+With `npm run dev` running, plus the stack and a confirmed QA user for `app-home`:
+
+1. At 1440×900, `/auth/sign-in`, `/auth/sign-up`, `/auth/forgot-password` and `/auth/reset-password?token=x` show the split layout: the Expert Studio brand panel with the CEO/CMO/CTO roster on the left, the form on the right, Fraunces headings and Inter body text.
+2. At 390px wide, the brand panel collapses to a wordmark header and there is no horizontal scroll.
+3. Tab through each form: inputs, then the submit button, then the links. Every stop shows a solid teal focus ring.
+4. Sign-in links to "Forgot password?" and "Create an account"; sign-up links to "Sign in"; forgot-password and reset-password link "Back to sign in".
+5. `/app/home` (signed in) shows the wordmark header and the "Hello World" empty state; the tab title reads "Expert Studio".
+6. DevTools → Network: no request leaves `localhost` for fonts or assets.
+7. With `prefers-reduced-motion: reduce`, the brand panel text appears without animation and spinners stop.
+
+**Before/after screenshots.** `.screenshots/<screen>_before.png` and `<screen>_after.png` cover `sign-in`, `sign-up`, `forgot-password`, `reset-password` (`?token=qa-screenshot-token`), `confirm-account` (no token) and `app-home` (signed in). Capture them with the Playwright MCP from the project `.mcp.json` (Claude Code loads it at session start; approve the `playwright` server) at a 1440×900 viewport. Wait until `document.getAnimations()` is empty before each capture. The `before` set must be committed before UI files change. MCP logs go to the ignored `.playwright-mcp/`.
 
 ## Hook checks
 

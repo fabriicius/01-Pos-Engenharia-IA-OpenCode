@@ -1,7 +1,14 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { Field, FieldGroup, FieldLabel } from "@repo/ui/components/field";
 import { apiFetch, extractErrorMessage, setAuthToken } from "../api-client";
+import { BRAND_NAME } from "../../brand";
+import { AuthHeading, AuthLayout } from "../layout/AuthLayout";
+import { FormInput } from "../../components/FormInput";
+import { StatusMessage } from "../../components/StatusMessage";
+import { SubmitButton } from "../../components/SubmitButton";
+import { TextLink } from "../../components/TextLink";
 
 const GENERIC_ERROR = "Unable to sign in. Please try again.";
 
@@ -66,43 +73,62 @@ export function SignInPage() {
   }
 
   return (
-    <main className="sign-in-page">
-      <h1>Sign in</h1>
+    <AuthLayout>
+      <AuthHeading
+        title="Sign in"
+        description="Welcome back. Pick up where your experts left off."
+      />
 
       <form onSubmit={(event) => void handleSubmit(event)}>
-        <div className="field">
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-          />
-        </div>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <FormInput
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              required
+            />
+          </Field>
 
-        <div className="field">
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            aria-describedby={error === null ? undefined : "form-error"}
-            required
-          />
-        </div>
+          <Field>
+            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <FormInput
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              aria-describedby={error === null ? undefined : "form-error"}
+              required
+            />
+          </Field>
 
-        {error !== null && (
-          <p id="form-error" className="field-error" role="alert">
-            {error}
-          </p>
-        )}
+          {error !== null && (
+            <StatusMessage tone="error" id="form-error">
+              {error}
+            </StatusMessage>
+          )}
 
-        <button type="submit" disabled={status === "submitting"}>
-          {status === "submitting" ? "Signing in…" : "Sign in"}
-        </button>
+          <SubmitButton
+            pending={status === "submitting"}
+            pendingLabel="Signing in…"
+          >
+            Sign in
+          </SubmitButton>
+        </FieldGroup>
       </form>
-    </main>
+
+      <div className="mt-8 flex flex-col gap-3 text-sm">
+        <TextLink to="/auth/forgot-password" className="self-start">
+          Forgot password?
+        </TextLink>
+        <p className="text-muted-foreground">
+          New to {BRAND_NAME}?{" "}
+          <TextLink to="/auth/sign-up">Create an account</TextLink>
+        </p>
+      </div>
+    </AuthLayout>
   );
 }

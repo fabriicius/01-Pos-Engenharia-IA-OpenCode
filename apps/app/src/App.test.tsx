@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import indexHtml from "../index.html?raw";
 import { App } from "./App";
+import { BRAND_NAME } from "./brand";
 
 function renderAt(path: string): void {
   render(
@@ -111,6 +112,7 @@ describe("application routes", () => {
   });
 
   it("declares the document title in index.html", () => {
-    expect(indexHtml).toContain("<title>Hello World</title>");
+    expect(indexHtml).toContain(`<title>${BRAND_NAME}</title>`);
+    expect(indexHtml).toContain('class="dark"');
   });
 });

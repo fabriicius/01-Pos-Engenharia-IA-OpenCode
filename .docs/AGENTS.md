@@ -28,8 +28,8 @@ Read before making changes:
 ## Quick repo facts (current)
 
 - Monorepo: npm workspaces + Turborepo; Node `>=22`.
-- Apps: `apps/api` (NestJS, port 3000), `apps/app` (React + Vite, port 5173).
-- Packages: `@repo/ui`, `@repo/eslint-config`, `@repo/typescript-config`.
+- Apps: `apps/api` (NestJS, port 3000), `apps/app` (React + Vite + Tailwind 4, port 5173).
+- Packages: `@repo/ui` (shadcn/ui primitives + dark tokens, ADR 0010), `@repo/eslint-config`, `@repo/typescript-config`.
 - Root checks: `npm run lint`, `npm run check-types` / `types:check`, `npm run test`, `npm run build`, `npm run code:fix`, `npm run format`.
 - Local infra: `npm run infra:up`, `npm run db:migrate`, `npm run infra:down` (see `.docs/QA.md`).
 

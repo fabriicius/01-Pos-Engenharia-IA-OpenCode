@@ -5,8 +5,17 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignUpPage } from "./SignUpPage";
+
+function renderSignUp(): void {
+  render(
+    <MemoryRouter>
+      <SignUpPage />
+    </MemoryRouter>,
+  );
+}
 
 const API_URL = "http://localhost:3000/api/v1/auth/sign-up";
 
@@ -44,7 +53,7 @@ afterEach(() => {
 
 describe("SignUpPage", () => {
   it("shows five labelled inputs in keyboard order with a minimum-length hint", () => {
-    render(<SignUpPage />);
+    renderSignUp();
 
     expect(screen.getByLabelText("First name")).toBeTruthy();
     expect(screen.getByLabelText("Last name")).toBeTruthy();
@@ -68,7 +77,7 @@ describe("SignUpPage", () => {
   it("blocks the request when the passwords do not match", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    render(<SignUpPage />);
+    renderSignUp();
 
     fillForm({ ...VALID_VALUES, confirmPassword: "different-password" });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -88,7 +97,7 @@ describe("SignUpPage", () => {
         }),
     );
     vi.stubGlobal("fetch", fetchMock);
-    render(<SignUpPage />);
+    renderSignUp();
 
     fillForm(VALID_VALUES);
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -113,7 +122,7 @@ describe("SignUpPage", () => {
 
   it("shows a generic error when the network is unavailable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    render(<SignUpPage />);
+    renderSignUp();
 
     fillForm(VALID_VALUES);
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -135,7 +144,7 @@ describe("SignUpPage", () => {
         }),
       }),
     );
-    render(<SignUpPage />);
+    renderSignUp();
 
     fillForm(VALID_VALUES);
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));

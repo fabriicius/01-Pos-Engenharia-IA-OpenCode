@@ -6,15 +6,7 @@ import { ForgotPasswordPage } from "./auth/forgot-password/ForgotPasswordPage";
 import { ResetPasswordPage } from "./auth/reset-password/ResetPasswordPage";
 import { SignInPage } from "./auth/sign-in/SignInPage";
 import { SignUpPage } from "./auth/sign-up/SignUpPage";
-
-function AppHomePage() {
-  return (
-    <main className="hello-world">
-      <h1>Hello World</h1>
-      <p>This page is a placeholder for protected pages.</p>
-    </main>
-  );
-}
+import { AppHomePage } from "./app-shell/AppHomePage";
 
 export function App() {
   return (

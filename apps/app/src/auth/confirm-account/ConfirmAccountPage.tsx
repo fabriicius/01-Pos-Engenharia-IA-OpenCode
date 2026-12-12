@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Button } from "@repo/ui/components/button";
+import { Spinner } from "@repo/ui/components/spinner";
 import { apiFetch, setAuthToken } from "../api-client";
+import { AuthHeading, AuthLayout } from "../layout/AuthLayout";
+import { StatusMessage } from "../../components/StatusMessage";
+import { TextLink } from "../../components/TextLink";
 
 const INVALID_LINK_MESSAGE =
   "This confirmation link is invalid or has expired.";
@@ -76,32 +81,41 @@ export function ConfirmAccountPage() {
   }, [token, confirmAccount]);
 
   return (
-    <main className="confirm-account-page">
-      <h1>Confirm account</h1>
+    <AuthLayout>
+      <AuthHeading title="Confirm account" />
 
-      {status === "loading" && <p role="status">Confirming your account…</p>}
+      {status === "loading" && (
+        <p
+          role="status"
+          className="flex items-center gap-3 text-[0.9375rem] text-muted-foreground"
+        >
+          <Spinner role={undefined} aria-label={undefined} aria-hidden="true" />
+          Confirming your account…
+        </p>
+      )}
 
       {status === "invalid" && (
-        <>
-          <p className="field-error" role="alert">
-            {INVALID_LINK_MESSAGE}
+        <div className="flex flex-col gap-6">
+          <StatusMessage tone="error">{INVALID_LINK_MESSAGE}</StatusMessage>
+          <p className="text-sm">
+            <TextLink to="/auth/sign-up">Create an account</TextLink>
           </p>
-          <p>
-            <Link to="/auth/sign-up">Create an account</Link>
-          </p>
-        </>
+        </div>
       )}
 
       {status === "error" && (
-        <>
-          <p className="field-error" role="alert">
-            {GENERIC_ERROR}
-          </p>
-          <button type="button" onClick={() => void confirmAccount()}>
+        <div className="flex flex-col gap-6">
+          <StatusMessage tone="error">{GENERIC_ERROR}</StatusMessage>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 self-start px-5"
+            onClick={() => void confirmAccount()}
+          >
             Try again
-          </button>
-        </>
+          </Button>
+        </div>
       )}
-    </main>
+    </AuthLayout>
   );
 }

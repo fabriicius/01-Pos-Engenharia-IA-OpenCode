@@ -17,8 +17,8 @@
 | Path                         | Package                   | Role                                                                                                                           | Stack                                                                                                       | Status    |
 | ---------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | --------- |
 | `apps/api`                   | `api`                     | HTTP API (port 3000): `GET /` and `/api/v1/auth/*`                                                                             | NestJS, TypeScript, Drizzle/Postgres, class-validator, bcrypt, jsonwebtoken, Nodemailer, Vitest + Supertest | [current] |
-| `apps/app`                   | `app`                     | Web client (port 5173): `/` → sign-in redirect, guarded `/app/*` and public `/auth/*` (sign-in/sign-up redirect stored tokens) | React 19, React Router 7, Vite 8, TypeScript, Vitest                                                        | [current] |
-| `packages/ui`                | `@repo/ui`                | Shared React component library                                                                                                 | React 19, TypeScript                                                                                        | [current] |
+| `apps/app`                   | `app`                     | Web client (port 5173): `/` → sign-in redirect, guarded `/app/*` and public `/auth/*` (sign-in/sign-up redirect stored tokens) | React 19, React Router 7, Vite 8, Tailwind CSS 4, `@repo/ui` (shadcn/ui), TypeScript, Vitest                | [current] |
+| `packages/ui`                | `@repo/ui`                | Shared shadcn/ui primitives, `cn` util and dark token stylesheet (`@repo/ui/globals.css`)                                      | React 19, TypeScript, shadcn/ui `base-nova` (Base UI), Tailwind CSS 4, lucide                               | [current] |
 | `packages/eslint-config`     | `@repo/eslint-config`     | Shared ESLint config                                                                                                           | ESLint 10                                                                                                   | [current] |
 | `packages/typescript-config` | `@repo/typescript-config` | Shared TSConfig presets                                                                                                        | TypeScript                                                                                                  | [current] |
 
@@ -61,6 +61,9 @@ npm run load:cleanup -- output/load-tests/RUN_DIRECTORY  # retry owned-fixture c
 | ESLint + Prettier  | Linting and formatting (`code:fix`)                  | [current] |
 | Vitest + Supertest | HTTP contract, use-case unit and client render tests | [current] |
 | React Router       | `/`, `/auth/*` and `/app/*` client routes            | [current] |
+| Tailwind CSS 4     | Client styling via `@tailwindcss/vite` (ADR 0010)    | [current] |
+| shadcn/ui          | Primitives generated into `packages/ui` (ADR 0010)   | [current] |
+| Playwright MCP     | Dev-time browser/screenshots via `.mcp.json`         | [current] |
 | Drizzle ORM        | Typed Postgres client and repositories               | [current] |
 | class-validator    | Global DTO validation for auth endpoints             | [current] |
 | bcrypt             | Password hashing (cost 12) and comparison            | [current] |

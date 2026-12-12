@@ -3,7 +3,7 @@
 - **Spec:** 010-ui-redesign
 - **Status:** ready-for-implementation
 - **Created:** 2026-12-12
-- **Last updated:** 2026-12-12
+- **Last updated:** 2026-12-12 (D-11 added during implementation)
 - **Source:** create-spec / feature-concept session; user confirmed the consolidated scope ("confirmado").
 
 ## Problem & motivation
@@ -116,7 +116,7 @@ Every existing state is redesigned, not only the six captured screens:
   - At desktop widths, a split screen: a brand panel with the Expert Studio wordmark, a one-line value proposition, and the three expert profiles (CEO, CMO, CTO) with short descriptions from `.docs/BUSINESS.md`, set in a deeper tone with a subtle teal glow. The form column sits in an elevated card or on the surface.
   - Below roughly 1024 px, the brand panel collapses to a compact wordmark header, and the form takes the full width.
 - **App shell (`/app/home`):** a top header with the wordmark, and a content area with the empty state. No navigation items for features that do not exist.
-- **Copy:** all existing strings stay byte-identical. Added copy is limited to the brand panel, subtitles under headings, and the document title. Added copy is in English.
+- **Copy:** all existing strings stay byte-identical. Added copy is limited to the brand panel, subtitles under headings, the document title, and the cross-navigation links of D-11. Added copy is in English.
 - **Accessibility (WCAG 2.2 AA):**
   - Text contrast ≥ 4.5:1 (≥ 3:1 for large text and UI component boundaries).
   - Visible `:focus-visible` rings on every interactive element.
@@ -149,6 +149,7 @@ Every existing state is redesigned, not only the six captured screens:
 - **D-8 — Capture `app-home` against the real stack with a real QA session:** faithful to production behavior. Rejected: mocking `/auth/me` in the browser. ADR: no. Verified by: `apps/app/src/auth/route-guard/RouteGuard.tsx`.
 - **D-9 — Self-hosted fonts via `@fontsource` (Fraunces, Inter):** no third-party requests, deterministic screenshots. Rejected: Google Fonts CDN. ADR: no (covered in 0010 context). Verified by: `apps/app/package.json`.
 - **D-10 — Independent of `cadastro-sem-confirmacao-email`:** redesign the current sign-up success state; the later spec inherits the visuals. ADR: no. Verified by: `specs/cadastro-sem-confirmacao-email.md`, `apps/app/src/auth/sign-up/SignUpPage.tsx`.
+- **D-11 — Cross-navigation links between auth pages (added during implementation, user-approved 2026-12-12):** sign-in links to "Forgot password?" (`/auth/forgot-password`) and "Create an account" (`/auth/sign-up`); sign-up links to "Sign in" (`/auth/sign-in`); forgot-password links "Back to sign in". Links only, no routing or behavior change. Rejected: leaving the pages without a way between them. ADR: no. Verified by: `apps/app/src/auth/*/*Page.tsx`.
 
 ## Test strategy & seams
 
@@ -161,18 +162,18 @@ Every existing state is redesigned, not only the six captured screens:
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Given the repository before any UI change, when the implementation starts, then `.screenshots/` contains `sign-in_before.png`, `sign-up_before.png`, `forgot-password_before.png`, `reset-password_before.png`, `confirm-account_before.png` and `app-home_before.png`, captured with the Playwright MCP at 1440×900, and git history shows them added before or with unchanged UI files (never generated from the redesigned UI).
-- [ ] AC-2 — Given the redesign is complete, when `.screenshots/` is listed, then each of the six screens also has a `<screen>_after.png` captured at the same URL, state, and 1440×900 viewport, and the folder is committed (not gitignored).
-- [ ] AC-3 — Given a desktop browser at 1440×900 with no stored token, when a user opens `/auth/sign-in`, `/auth/sign-up`, `/auth/forgot-password` or `/auth/reset-password?token=x`, then the page shows the dark split layout with the "Expert Studio" brand panel presenting the CEO, CMO and CTO experts beside the form, using Fraunces headings and Inter body text.
-- [ ] AC-4 — Given a viewport 390 px wide, when any auth page is opened, then the brand panel collapses to a compact wordmark header, the form spans the width, and there is no horizontal scroll.
-- [ ] AC-5 — Given any page in any state (form, submitting, success, invalid link, generic error, session checking, session unavailable, home), when it renders, then it uses only the dark theme tokens, and all existing headings, labels, button labels, and status/error messages are identical to the current text.
-- [ ] AC-6 — Given a signed-in user, when they open `/app/home`, then after the session check they see an app shell with the "Expert Studio" wordmark header and a designed empty state containing the existing heading and placeholder copy, and the browser tab title reads "Expert Studio".
-- [ ] AC-7 — Given a keyboard-only user on any essential screen, when they Tab through the page, then every interactive element shows a visible focus ring, focus order follows form fields → submit → secondary links, and `role="status"`/`role="alert"` messages are still announced.
-- [ ] AC-8 — Given the final token values, when contrast is measured, then body text, muted text, and the primary button label meet ≥ 4.5:1, and focus rings and input borders meet ≥ 3:1 against their backgrounds, with ratios recorded in `.docs/DESIGN.md`.
-- [ ] AC-9 — Given the redesigned code, when `npm run lint`, `npm run check-types`, `npm run test` and `npm run build` run, then all pass, and no existing test assertion on text, role, label, or navigation was changed (negative case: a removed or rewritten text assertion fails review).
-- [ ] AC-10 — Given the repository after implementation, when a reviewer inspects it, then `web-design-guidelines` is installed (recorded in `skills-lock.json`), `.mcp.json` registers the Playwright MCP, and a guidelines review of the changed UI reports no open violations.
-- [ ] AC-11 — Given the repository after implementation, when the docs are read, then `.docs/DESIGN.md` describes the dark "Executive editorial" direction and tokens (light theme no longer mandated), `.docs/DESIGN_SYSTEM.md` describes the Tailwind v4 + shadcn/ui setup in `packages/ui` as current, `.docs/ARCHITECTURE.md` lists Tailwind/shadcn in the `apps/app` stack, `.docs/QA.md` documents the before/after screenshot procedure with the Playwright MCP, and `.adrs/0010-ui-foundation-and-dark-direction.md` records D-2 and D-3 with rejected alternatives.
-- [ ] AC-12 — Given the redesigned app running locally, when any page loads, then no request is made to a third-party font or asset host (negative case).
+- [x] AC-1 — Given the repository before any UI change, when the implementation starts, then `.screenshots/` contains `sign-in_before.png`, `sign-up_before.png`, `forgot-password_before.png`, `reset-password_before.png`, `confirm-account_before.png` and `app-home_before.png`, captured with the Playwright MCP at 1440×900, and git history shows them added before or with unchanged UI files (never generated from the redesigned UI).
+- [x] AC-2 — Given the redesign is complete, when `.screenshots/` is listed, then each of the six screens also has a `<screen>_after.png` captured at the same URL, state, and 1440×900 viewport, and the folder is committed (not gitignored).
+- [x] AC-3 — Given a desktop browser at 1440×900 with no stored token, when a user opens `/auth/sign-in`, `/auth/sign-up`, `/auth/forgot-password` or `/auth/reset-password?token=x`, then the page shows the dark split layout with the "Expert Studio" brand panel presenting the CEO, CMO and CTO experts beside the form, using Fraunces headings and Inter body text.
+- [x] AC-4 — Given a viewport 390 px wide, when any auth page is opened, then the brand panel collapses to a compact wordmark header, the form spans the width, and there is no horizontal scroll.
+- [x] AC-5 — Given any page in any state (form, submitting, success, invalid link, generic error, session checking, session unavailable, home), when it renders, then it uses only the dark theme tokens, and all existing headings, labels, button labels, and status/error messages are identical to the current text.
+- [x] AC-6 — Given a signed-in user, when they open `/app/home`, then after the session check they see an app shell with the "Expert Studio" wordmark header and a designed empty state containing the existing heading and placeholder copy, and the browser tab title reads "Expert Studio".
+- [x] AC-7 — Given a keyboard-only user on any essential screen, when they Tab through the page, then every interactive element shows a visible focus ring, focus order follows form fields → submit → secondary links, and `role="status"`/`role="alert"` messages are still announced.
+- [x] AC-8 — Given the final token values, when contrast is measured, then body text, muted text, and the primary button label meet ≥ 4.5:1, and focus rings and input borders meet ≥ 3:1 against their backgrounds, with ratios recorded in `.docs/DESIGN.md`.
+- [x] AC-9 — Given the redesigned code, when `npm run lint`, `npm run check-types`, `npm run test` and `npm run build` run, then all pass, and no existing test assertion on text, role, label, or navigation was changed (negative case: a removed or rewritten text assertion fails review).
+- [x] AC-10 — Given the repository after implementation, when a reviewer inspects it, then `web-design-guidelines` is installed (recorded in `skills-lock.json`), `.mcp.json` registers the Playwright MCP, and a guidelines review of the changed UI reports no open violations.
+- [x] AC-11 — Given the repository after implementation, when the docs are read, then `.docs/DESIGN.md` describes the dark "Executive editorial" direction and tokens (light theme no longer mandated), `.docs/DESIGN_SYSTEM.md` describes the Tailwind v4 + shadcn/ui setup in `packages/ui` as current, `.docs/ARCHITECTURE.md` lists Tailwind/shadcn in the `apps/app` stack, `.docs/QA.md` documents the before/after screenshot procedure with the Playwright MCP, and `.adrs/0010-ui-foundation-and-dark-direction.md` records D-2 and D-3 with rejected alternatives.
+- [x] AC-12 — Given the redesigned app running locally, when any page loads, then no request is made to a third-party font or asset host (negative case).
 
 ## Open questions & assumptions
 

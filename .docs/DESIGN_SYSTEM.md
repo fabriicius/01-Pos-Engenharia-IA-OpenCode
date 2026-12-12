@@ -1,30 +1,47 @@
 # Design System
 
-> Component and token guidance for UI work. Status: **[target/evolving]**.
+> Component and token guidance for UI work. Status: **[current]** since spec 010 (ADR 0010).
 
 ## Base
 
-- **Foundation**: shadcn/ui patterns/components.
-- **Shared package**: `packages/ui` (`@repo/ui`) is the intended home for reusable UI components.
-- **Current state**: `@repo/ui` contains starter components (`button`, `card`, `code`) exported via `./* -> ./src/*.tsx`. No shadcn setup is present yet.
+- **Styling:** Tailwind CSS v4 via `@tailwindcss/vite` in `apps/app` (no `tailwind.config`; tokens use `@theme inline`).
+- **Components:** shadcn/ui, style `base-nova` (Base UI primitives, lucide icons).
+- **Shared package:** `packages/ui` (`@repo/ui`) owns primitives, the `cn` util and the token stylesheet:
+
+  | Import                       | Source                                  |
+  | ---------------------------- | --------------------------------------- |
+  | `@repo/ui/globals.css`       | `packages/ui/src/styles/globals.css`    |
+  | `@repo/ui/components/<name>` | `packages/ui/src/components/<name>.tsx` |
+  | `@repo/ui/lib/utils` (`cn`)  | `packages/ui/src/lib/utils.ts`          |
+
+- **Installed primitives:** `alert`, `button`, `card`, `empty`, `field`, `input`, `label`, `separator`, `spinner`.
+- **App composition** (stays in `apps/app/src`): `components/` (`Wordmark`, `TextLink`, `FormInput`, `SubmitButton`, `StatusMessage`), `auth/layout/` (`AuthLayout`, `AuthHeading`, `BrandPanel`), `app-shell/` (`AppShell`, `AppHomePage`).
+
+## Adding a primitive
+
+```sh
+npx shadcn@latest add <component> -c apps/app   # writes into packages/ui/src/components
+npx prettier --write packages/ui
+```
+
+Run `npx shadcn@latest info -c apps/app` to inspect the configuration; running it from the repository root without `-c` fails with `monorepo_root`. Review every generated file. If a generated focus style is translucent on a filled control, replace it with a solid ring (see `button.tsx`).
 
 ## Component conventions
 
-- Prefer composing existing `@repo/ui`/shadcn primitives over one-off custom components.
-- Keep components accessible: semantic markup, labels, keyboard behavior, focus states, ARIA only when needed.
-- Keep components responsive: avoid fixed widths that break small screens; test common breakpoints.
-- Keep styling token-driven; avoid hard-coded colors when a design token exists.
-- Export reusable components from `packages/ui`; app-specific composition stays in the app.
+- Compose `@repo/ui` primitives before writing custom markup: `Field`/`FieldLabel`/`FieldDescription` for forms, `Alert` (through `StatusMessage`) for callouts, `Empty` for empty states, `Spinner` for loading.
+- Use semantic tokens (`bg-background`, `text-muted-foreground`, `text-primary`, `border-input`). Never hard-code hex values in components.
+- Use `className` for layout and sizing. Do not override component colors ad hoc. Use `gap-*` instead of `space-*`.
+- A decorative spinner inside a labelled control is `aria-hidden` with no `role`, so it does not add a second `status` region.
+- Keep page strings, element ids, `role`s and labels stable. Tests and `.docs/QA.md` depend on them.
+- Dark only: do not add `light` variants or a theme toggle.
 
 ## Tokens
 
-- Use the palette defined in `DESIGN.md`.
-- Introduce semantic tokens (e.g., `--background`, `--foreground`, `--primary`, `--muted`) mapped to palette tokens before scaling component work.
-- Light theme only, unless product direction explicitly changes.
+See `.docs/DESIGN.md` for the palette, roles and measured contrast ratios.
 
 ## Workflow for UI changes
 
-1. Read `DESIGN.md`, `DEVELOPMENT.md`, and `AGENTS.md`.
-2. Load required UI skills (`frontend-design`, `web-design-guidelines`) before implementing UI.
-3. Check for an existing component in `@repo/ui` before creating a new one.
-4. Add/update tests or visual verification steps as applicable.
+1. Read `DESIGN.md`, `DEVELOPMENT.md` and `AGENTS.md`.
+2. Load the `frontend-design`, `web-design-guidelines` and `shadcn` skills before implementing.
+3. Check `@repo/ui` for an existing primitive before creating one.
+4. Run the checks in `QA.md`. For visual changes, capture before/after screenshots into `.screenshots/` with the Playwright MCP.

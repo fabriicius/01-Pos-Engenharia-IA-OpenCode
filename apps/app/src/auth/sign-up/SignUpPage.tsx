@@ -1,6 +1,17 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@repo/ui/components/field";
 import { DEFAULT_API_URL, extractErrorMessage } from "../api-client";
+import { AuthHeading, AuthLayout } from "../layout/AuthLayout";
+import { FormInput } from "../../components/FormInput";
+import { StatusMessage } from "../../components/StatusMessage";
+import { SubmitButton } from "../../components/SubmitButton";
+import { TextLink } from "../../components/TextLink";
 
 const GENERIC_ERROR = "Unable to create account. Please try again.";
 
@@ -71,89 +82,106 @@ export function SignUpPage() {
   }
 
   return (
-    <main className="sign-up-page">
-      <h1>Create your account</h1>
+    <AuthLayout>
+      <AuthHeading
+        title="Create your account"
+        description="Set up your workspace and meet your experts."
+      />
 
       {status === "success" ? (
-        <p className="success-message" role="status">
+        <StatusMessage tone="success">
           Check your email to confirm your account.
-        </p>
+        </StatusMessage>
       ) : (
         <form onSubmit={(event) => void handleSubmit(event)}>
-          <div className="field">
-            <label htmlFor="firstName">First name</label>
-            <input
-              id="firstName"
-              name="firstName"
-              type="text"
-              autoComplete="given-name"
-              maxLength={100}
-              required
-            />
-          </div>
+          <FieldGroup>
+            <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+              <Field>
+                <FieldLabel htmlFor="firstName">First name</FieldLabel>
+                <FormInput
+                  id="firstName"
+                  name="firstName"
+                  type="text"
+                  autoComplete="given-name"
+                  maxLength={100}
+                  required
+                />
+              </Field>
 
-          <div className="field">
-            <label htmlFor="lastName">Last name</label>
-            <input
-              id="lastName"
-              name="lastName"
-              type="text"
-              autoComplete="family-name"
-              maxLength={100}
-              required
-            />
-          </div>
+              <Field>
+                <FieldLabel htmlFor="lastName">Last name</FieldLabel>
+                <FormInput
+                  id="lastName"
+                  name="lastName"
+                  type="text"
+                  autoComplete="family-name"
+                  maxLength={100}
+                  required
+                />
+              </Field>
+            </div>
 
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-            />
-          </div>
+            <Field>
+              <FieldLabel htmlFor="email">Email</FieldLabel>
+              <FormInput
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                spellCheck={false}
+                required
+              />
+            </Field>
 
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              aria-describedby="password-hint"
-              required
-            />
-            <p id="password-hint" className="hint">
-              Use at least 8 characters.
-            </p>
-          </div>
+            <Field>
+              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <FormInput
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                aria-describedby="password-hint"
+                required
+              />
+              <FieldDescription id="password-hint">
+                Use at least 8 characters.
+              </FieldDescription>
+            </Field>
 
-          <div className="field">
-            <label htmlFor="confirmPassword">Confirm password</label>
-            <input
-              id="confirmPassword"
-              name="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              aria-describedby={error === null ? undefined : "form-error"}
-              required
-            />
-          </div>
+            <Field>
+              <FieldLabel htmlFor="confirmPassword">
+                Confirm password
+              </FieldLabel>
+              <FormInput
+                id="confirmPassword"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                aria-describedby={error === null ? undefined : "form-error"}
+                required
+              />
+            </Field>
 
-          {error !== null && (
-            <p id="form-error" className="field-error" role="alert">
-              {error}
-            </p>
-          )}
+            {error !== null && (
+              <StatusMessage tone="error" id="form-error">
+                {error}
+              </StatusMessage>
+            )}
 
-          <button type="submit" disabled={status === "submitting"}>
-            {status === "submitting" ? "Creating account…" : "Create account"}
-          </button>
+            <SubmitButton
+              pending={status === "submitting"}
+              pendingLabel="Creating account…"
+            >
+              Create account
+            </SubmitButton>
+          </FieldGroup>
         </form>
       )}
-    </main>
+
+      <p className="mt-8 text-sm text-muted-foreground">
+        Already have an account? <TextLink to="/auth/sign-in">Sign in</TextLink>
+      </p>
+    </AuthLayout>
   );
 }
