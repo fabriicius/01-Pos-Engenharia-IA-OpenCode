@@ -1,12 +1,17 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
 } from "@repo/ui/components/field";
-import { DEFAULT_API_URL, extractErrorMessage } from "../api-client";
+import {
+  DEFAULT_API_URL,
+  extractErrorMessage,
+  setAuthToken,
+} from "../api-client";
 import { AuthHeading, AuthLayout } from "../layout/AuthLayout";
 import { FormInput } from "../../components/FormInput";
 import { StatusMessage } from "../../components/StatusMessage";
@@ -15,7 +20,37 @@ import { TextLink } from "../../components/TextLink";
 
 const GENERIC_ERROR = "Unable to create account. Please try again.";
 
+const CONFIRMATION_MESSAGE =
+  "Account created. Check your email to confirm your account.";
+
 type SubmitStatus = "idle" | "submitting" | "success";
+
+/**
+ * The API answers a successful registration with either a session (email
+ * confirmation disabled, ADR 0011) or the original confirmation acknowledgement.
+ */
+type SignUpOutcome =
+  | { kind: "session"; accessToken: string }
+  | { kind: "confirmation-required" }
+  | { kind: "unrecognized" };
+
+function readOutcome(body: unknown): SignUpOutcome {
+  if (typeof body !== "object" || body === null) {
+    return { kind: "unrecognized" };
+  }
+  const accessToken = Reflect.get(body, "accessToken");
+  if (
+    typeof accessToken === "string" &&
+    accessToken !== "" &&
+    Reflect.get(body, "tokenType") === "Bearer"
+  ) {
+    return { kind: "session", accessToken };
+  }
+  if (Reflect.get(body, "message") === CONFIRMATION_MESSAGE) {
+    return { kind: "confirmation-required" };
+  }
+  return { kind: "unrecognized" };
+}
 
 interface SignUpValues {
   firstName: string;
@@ -30,6 +65,7 @@ function readValue(formData: FormData, key: keyof SignUpValues): string {
 }
 
 export function SignUpPage() {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<SubmitStatus>("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -74,7 +110,22 @@ export function SignUpPage() {
         return;
       }
 
-      setStatus("success");
+      const outcome = readOutcome(await response.json().catch(() => null));
+
+      if (outcome.kind === "session") {
+        // Stays "submitting" until the guard takes over: no success flash.
+        setAuthToken(outcome.accessToken);
+        navigate("/app/home");
+        return;
+      }
+
+      if (outcome.kind === "confirmation-required") {
+        setStatus("success");
+        return;
+      }
+
+      setError(GENERIC_ERROR);
+      setStatus("idle");
     } catch {
       setError(GENERIC_ERROR);
       setStatus("idle");

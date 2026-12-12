@@ -19,10 +19,10 @@
       "cache": false
     },
     "test": {
-      "env": ["DATABASE_URL", "RUN_DB_PROBE"]
+      "env": ["DATABASE_URL", "RUN_DB_PROBE", "ACCOUNT_CONFIRMATION_REQUIRED"]
     },
     "dev": {
-      "passThroughEnv": ["DATABASE_URL"],
+      "passThroughEnv": ["DATABASE_URL", "ACCOUNT_CONFIRMATION_REQUIRED"],
       "cache": false,
       "persistent": true
     }

@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignUpPage } from "./SignUpPage";
 
@@ -15,6 +15,35 @@ function renderSignUp(): void {
       <SignUpPage />
     </MemoryRouter>,
   );
+}
+
+function renderSignUpWithHome(): void {
+  render(
+    <MemoryRouter initialEntries={["/auth/sign-up"]}>
+      <Routes>
+        <Route path="/auth/sign-up" element={<SignUpPage />} />
+        <Route path="/app/home" element={<h1>Private home</h1>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const CONFIRMATION_BODY = {
+  message: "Account created. Check your email to confirm your account.",
+};
+
+const SESSION_BODY = {
+  accessToken: "header.payload.signature",
+  tokenType: "Bearer",
+  expiresIn: 86400,
+};
+
+function respondWith(body: unknown): ReturnType<typeof vi.fn> {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValue({ ok: true, status: 201, json: async () => body });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
 }
 
 const API_URL = "http://localhost:3000/api/v1/auth/sign-up";
@@ -47,6 +76,7 @@ function labelFor(name: string): string {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -107,7 +137,7 @@ describe("SignUpPage", () => {
     });
     expect(submittingButton.hasAttribute("disabled")).toBe(true);
 
-    finishRequest({ ok: true, json: async () => ({}) });
+    finishRequest({ ok: true, json: async () => CONFIRMATION_BODY });
 
     await waitFor(() => {
       expect(screen.getByRole("status").textContent).toContain(
@@ -154,5 +184,83 @@ describe("SignUpPage", () => {
         "Unable to create account with this email address.",
       );
     });
+  });
+
+  it("stores the session and opens the private home when registration returns a session", async () => {
+    respondWith(SESSION_BODY);
+    renderSignUpWithHome();
+
+    fillForm(VALID_VALUES);
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Private home" }),
+    ).toBeTruthy();
+    expect(localStorage.getItem("auth_token")).toBe("header.payload.signature");
+    expect(screen.queryByText(/Check your email/)).toBeNull();
+  });
+
+  it("never flashes the check-email message before navigating with a session", async () => {
+    respondWith(SESSION_BODY);
+    renderSignUpWithHome();
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      seen.push(document.body.textContent ?? "");
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    fillForm(VALID_VALUES);
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByRole("heading", { name: "Private home" });
+    observer.disconnect();
+
+    expect(seen.some((text) => text.includes("Check your email"))).toBe(false);
+  });
+
+  for (const [label, body] of [
+    ["an empty body", {}],
+    ["an empty access token", { ...SESSION_BODY, accessToken: "" }],
+    ["a non-Bearer token type", { ...SESSION_BODY, tokenType: "Basic" }],
+    ["a different message", { message: "Something else." }],
+  ] as const) {
+    it(`treats ${label} as an error without storing or navigating`, async () => {
+      respondWith(body);
+      renderSignUpWithHome();
+
+      fillForm(VALID_VALUES);
+      fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert").textContent).toContain(
+          "Unable to create account. Please try again.",
+        );
+      });
+      expect(localStorage.getItem("auth_token")).toBeNull();
+      expect(
+        screen.queryByRole("heading", { name: "Private home" }),
+      ).toBeNull();
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Create account" }),
+      ).toBeTruthy();
+    });
+  }
+
+  it("shows an error and stays on the form when the session cannot be stored", async () => {
+    respondWith(SESSION_BODY);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    renderSignUpWithHome();
+
+    fillForm(VALID_VALUES);
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain(
+        "Unable to create account. Please try again.",
+      );
+    });
+    expect(screen.queryByRole("heading", { name: "Private home" })).toBeNull();
   });
 });

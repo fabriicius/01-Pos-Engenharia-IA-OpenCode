@@ -69,7 +69,7 @@ Probes after `infra:up`:
 
 - Verify image/server version with `docker compose exec -T postgres psql -U postgres -d postgres -Atc "show server_version"`; expect 17.12. Run migrations twice and confirm existing records remain unchanged.
 - Verify optional URL precedence at the shared configuration seam using `npm run load:test`; these tests use temporary files and no live database. Default API tests ignore developer `.env`. Exported `DATABASE_URL` takes precedence over root `.env` for ordinary workspace and root workflows. An invalid explicit URL fails without falling back or printing credentials.
-- Run `RUN_DB_PROBE=1 npm run test -w api` against the explicitly selected local database; all six SQL probes must pass. Default suites keep the probes skipped and need no running database.
+- Run `RUN_DB_PROBE=1 npm run test -w api` against the explicitly selected local database; all ten SQL probes must pass (the four in `sign-up-flow.spec.ts` cover registration without confirmation: commit, rollback on a signing failure, a concurrent case-insensitive duplicate, and an older pending account left untouched). Default suites keep the probes skipped and need no running database.
 - Create one uniquely identified disposable record, run `infra:down` and `infra:up`, verify it survives and remove only that record. Current database/monitoring volumes must remain present; an upgraded checkout must also preserve any legacy volumes retained by its cutover. Do not use volume deletion flags.
 - Check occupied-port failure in an isolated temporary Compose project: it must fail within the documented bound and leave the existing port owner and all persistent data untouched. The 90-second readiness window excludes time spent downloading images.
 - Run `npm run load:smoke` with a local URL and inspect the private generated report and owned-fixture cleanup. Both runner and isolated API must use the same database; remote run/cleanup targets must fail before any fixture write. Full load/stress runs are not required for this change.
@@ -98,7 +98,18 @@ After all live checks are finished, stop the stack with `npm run infra:down` (`d
 
 ### Sign-up checks
 
-After `npm run infra:up` and `npm run db:migrate` (with `npm run dev` running):
+Sign-up behavior depends on `ACCOUNT_CONFIRMATION_REQUIRED` (ADR 0011). It is read only by the API; restart the API after changing it.
+
+**Default: absent or `false` (registration without confirmation).** After `npm run infra:up` and `npm run db:migrate` (with `npm run dev` running):
+
+1. Submit valid values on `/auth/sign-up` — the button reads "Creating account…", then the browser lands on `/app/home` after "Checking your session…", with `localStorage.auth_token` set. "Check your email to confirm your account." never appears.
+2. The 201 body has exactly `accessToken`, `tokenType: "Bearer"` and `expiresIn: 86400`; `GET /api/v1/auth/me` with that token returns 200.
+3. Inspect the database — status `active`, `session_version` 1, lowercased email, bcrypt hash and no `account_confirmation_tokens` row for that user. No email is sent (no console fallback output, nothing in Mailtrap).
+4. Repeat the email in a different letter case — HTTP 409, no session and no second account.
+5. Older `pending` accounts and their confirmation links are unchanged.
+6. Start the API with `ACCOUNT_CONFIRMATION_REQUIRED=yes` — startup fails with `ACCOUNT_CONFIRMATION_REQUIRED must be "true" or "false".`, and the value is not echoed.
+
+**With `ACCOUNT_CONFIRMATION_REQUIRED=true` (original flow).** Restart the API with the variable set, then:
 
 1. Open `/auth/sign-up` — five labelled fields in keyboard order, an 8-character hint, visible focus and the dark Expert Studio theme (spec 010).
 2. Submit mismatched passwords — an inline `role="alert"` message appears and no request is sent.
@@ -223,4 +234,4 @@ docker run --rm -v "$PWD/monitoring/alloy.alloy:/etc/alloy/config.alloy:ro" graf
 
 Automated coverage includes HTTP success/validation/guard/unexpected failure/unmatched-method attribution, exactly-once abort accounting, actual OTLP payload privacy, correlated dependency spans, preserved pg/email outcomes, console fallback and non-fatal metrics port conflicts. Alert fixtures exercise all seven actual rules with pending/firing/recovery, missing target, low/idle traffic and console-provider exclusion, without injecting series into the running stack.
 
-Manual/live QA: open [API Observability](http://localhost:3002/d/fabricius-api-observability), inspect desktop/narrow layout, filters and empty states, expand a log and follow View trace, confirm read-only query spans, and restart Grafana/Alloy to verify stable resources without duplicates. See [OBSERVABILITY.md](OBSERVABILITY.md). Existing six opt-in DB mutation probes are skipped unless `RUN_DB_PROBE=1` is supplied.
+Manual/live QA: open [API Observability](http://localhost:3002/d/fabricius-api-observability), inspect desktop/narrow layout, filters and empty states, expand a log and follow View trace, confirm read-only query spans, and restart Grafana/Alloy to verify stable resources without duplicates. See [OBSERVABILITY.md](OBSERVABILITY.md). Existing ten opt-in DB mutation probes are skipped unless `RUN_DB_PROBE=1` is supplied.

@@ -20,6 +20,7 @@ import {
   stopChild,
   waitUntil,
 } from "./runtime.mjs";
+import { isolatedApiEnvironment } from "./api-environment.mjs";
 import { discoverOwnership, cleanOwned } from "./cleanup.mjs";
 import { summarize, dashboardLink } from "./report.mjs";
 import { prometheus, verifyTelemetry } from "./telemetry.mjs";
@@ -138,26 +139,12 @@ async function main() {
     const api = command(process.execPath, ["dist/main.js"], {
       cwd: join(root, "apps/api"),
       stdio: ["ignore", apiLog.fd, apiLog.fd],
-      env: {
-        ...process.env,
-        PORT: "3001",
-        HOST: "127.0.0.1",
-        METRICS_PORT: String(config.metricsPort),
-        METRICS_HOST: "0.0.0.0",
-        NODE_ENV: "load-test",
-        OTEL_SERVICE_INSTANCE_ID: "k6-api",
-        OBSERVABILITY_ENABLED: "true",
-        OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4318",
-        DATABASE_URL: databaseUrl,
-        EMAIL_PROVIDER: "mailtrap",
-        MAILTRAP_HOST: "127.0.0.1",
-        MAILTRAP_PORT: "1025",
-        MAILTRAP_USER: "local-load",
-        MAILTRAP_PASSWORD: "local-load",
-        MAILTRAP_FROM: "no-reply@example.invalid",
-        JWT_SECRET: randomBytes(32).toString("hex"),
-        APP_URL: "http://127.0.0.1:5173",
-      },
+      env: isolatedApiEnvironment({
+        parentEnv: process.env,
+        metricsPort: config.metricsPort,
+        databaseUrl,
+        jwtSecret: randomBytes(32).toString("hex"),
+      }),
     });
     apiProcess = api.child;
     await waitUntil(

@@ -1,6 +1,7 @@
 import { ConfigService } from "@nestjs/config";
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { AccessTokenClaims, AccessTokenService } from "../domain/access-token";
 import { EmailService, EmailMessage } from "../domain/email";
 import {
   AccountRecord,
@@ -18,6 +19,8 @@ import {
 } from "../domain/ports";
 import { SignUpRequestDto } from "../interface/dto/sign-up-request.dto";
 import { SignUpUseCase } from "./sign-up.use-case";
+
+const REQUIRED: UseCaseOptions = { confirmationRequired: "true" };
 
 const INPUT: SignUpRequestDto = {
   firstName: "Ada",
@@ -184,33 +187,72 @@ class CapturingEmailService extends EmailService {
   }
 }
 
-function createUseCase(appUrl = "http://localhost:5173"): {
+class FakeAccessTokenService extends AccessTokenService {
+  signed: Array<{ accountId: string; version: number }> = [];
+
+  sign(accountId: string, version: number): string {
+    this.signed.push({ accountId, version });
+    return `token-for:${accountId}:v${version}`;
+  }
+
+  verify(_token: string): AccessTokenClaims | null {
+    return null;
+  }
+}
+
+class ThrowingEmailService extends EmailService {
+  calls = 0;
+
+  async send(_message: EmailMessage): Promise<void> {
+    this.calls += 1;
+    throw new Error("Email provider unavailable");
+  }
+}
+
+interface UseCaseOptions {
+  appUrl?: string;
+  confirmationRequired?: string;
+  emailService?: EmailService;
+  accessTokens?: AccessTokenService;
+}
+
+function createUseCase(options: UseCaseOptions = {}): {
   useCase: SignUpUseCase;
   unitOfWork: FakeUnitOfWork;
   emailService: CapturingEmailService;
+  accessTokens: FakeAccessTokenService;
 } {
   const unitOfWork = new FakeUnitOfWork();
   const emailService = new CapturingEmailService();
-  const config = new ConfigService({ APP_URL: appUrl });
+  const accessTokens = new FakeAccessTokenService();
+  const settings: Record<string, string> = {
+    APP_URL: options.appUrl ?? "http://localhost:5173",
+  };
+  if (options.confirmationRequired !== undefined) {
+    settings.ACCOUNT_CONFIRMATION_REQUIRED = options.confirmationRequired;
+  }
 
   return {
     useCase: new SignUpUseCase(
       unitOfWork,
       new FakePasswordHasher(),
-      emailService,
-      config,
+      options.emailService ?? emailService,
+      options.accessTokens ?? accessTokens,
+      new ConfigService(settings),
     ),
     unitOfWork,
     emailService,
+    accessTokens,
   };
 }
 
-describe("SignUpUseCase", () => {
+describe("SignUpUseCase with confirmation required", () => {
   it("persists a pending account with a lowercased email and a bcrypt-style hash", async () => {
-    const { useCase, unitOfWork } = createUseCase();
+    const { useCase, unitOfWork } = createUseCase(REQUIRED);
 
-    await useCase.execute(INPUT);
+    const result = await useCase.execute(INPUT);
 
+    expect(result).toEqual({ kind: "confirmation-required" });
     expect(unitOfWork.accounts.rows).toHaveLength(1);
     const account = unitOfWork.accounts.rows[0];
     expect(account?.email).toBe("ada@example.com");
@@ -228,7 +270,7 @@ describe("SignUpUseCase", () => {
     vi.setSystemTime(new Date("2026-11-24T12:00:00.000Z"));
 
     try {
-      const { useCase, unitOfWork, emailService } = createUseCase();
+      const { useCase, unitOfWork, emailService } = createUseCase(REQUIRED);
 
       await useCase.execute(INPUT);
 
@@ -256,7 +298,10 @@ describe("SignUpUseCase", () => {
   });
 
   it("sends an en-US message to the submitted address using APP_URL", async () => {
-    const { useCase, emailService } = createUseCase("https://app.example.com/");
+    const { useCase, emailService } = createUseCase({
+      ...REQUIRED,
+      appUrl: "https://app.example.com/",
+    });
 
     await useCase.execute(INPUT);
 
@@ -271,14 +316,18 @@ describe("SignUpUseCase", () => {
   });
 
   it("removes the account and token when the email adapter fails", async () => {
-    const { unitOfWork } = createUseCase();
+    const { unitOfWork } = createUseCase(REQUIRED);
     const failingEmail = new CapturingEmailService();
     vi.spyOn(failingEmail, "send").mockRejectedValue(new Error("SMTP down"));
     const failingUseCase = new SignUpUseCase(
       unitOfWork,
       new FakePasswordHasher(),
       failingEmail,
-      new ConfigService({ APP_URL: "http://localhost:5173" }),
+      new FakeAccessTokenService(),
+      new ConfigService({
+        APP_URL: "http://localhost:5173",
+        ACCOUNT_CONFIRMATION_REQUIRED: "true",
+      }),
     );
 
     await expect(failingUseCase.execute(INPUT)).rejects.toThrow(
@@ -289,7 +338,7 @@ describe("SignUpUseCase", () => {
   });
 
   it("does not persist the raw token anywhere in the captured inputs", async () => {
-    const { useCase, unitOfWork, emailService } = createUseCase();
+    const { useCase, unitOfWork, emailService } = createUseCase(REQUIRED);
 
     await useCase.execute(INPUT);
 
@@ -302,5 +351,94 @@ describe("SignUpUseCase", () => {
 
     expect(rawToken).toBeTruthy();
     expect(persisted).not.toContain(rawToken ?? "unreachable-token");
+  });
+});
+
+describe("SignUpUseCase without confirmation (temporary default)", () => {
+  for (const [label, confirmationRequired] of [
+    ["the setting is absent", undefined],
+    ["the setting is false", "false"],
+  ] as const) {
+    it(`returns a 24-hour session for the first session version when ${label}`, async () => {
+      const { useCase, unitOfWork, accessTokens } = createUseCase({
+        confirmationRequired,
+      });
+
+      const result = await useCase.execute(INPUT);
+
+      const account = unitOfWork.accounts.rows[0];
+      expect(account?.email).toBe("ada@example.com");
+      expect(account?.passwordHash).toBe(`hashed:${INPUT.password}`);
+      expect(accessTokens.signed).toEqual([
+        { accountId: account?.id, version: 1 },
+      ]);
+      expect(result).toEqual({
+        kind: "session",
+        accessToken: `token-for:${account?.id}:v1`,
+        tokenType: "Bearer",
+        expiresIn: 86400,
+      });
+    });
+  }
+
+  it("never calls the email service or persists a confirmation token", async () => {
+    const throwingEmail = new ThrowingEmailService();
+    const { useCase, unitOfWork } = createUseCase({
+      confirmationRequired: "false",
+      emailService: throwingEmail,
+    });
+
+    const result = await useCase.execute(INPUT);
+
+    expect(result.kind).toBe("session");
+    expect(throwingEmail.calls).toBe(0);
+    expect(unitOfWork.confirmationTokens.rows).toHaveLength(0);
+  });
+
+  it("activates the account inside the same unit of work that creates it", async () => {
+    const { useCase, unitOfWork } = createUseCase();
+    const activate = vi.spyOn(unitOfWork.accounts, "activateIfPending");
+    const run = vi.spyOn(unitOfWork, "run");
+
+    await useCase.execute(INPUT);
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(activate).toHaveBeenCalledWith(unitOfWork.accounts.rows[0]?.id);
+  });
+
+  it("fails without a session when activation does not return a version", async () => {
+    const { useCase, unitOfWork, accessTokens } = createUseCase();
+    vi.spyOn(unitOfWork.accounts, "activateIfPending").mockResolvedValue(null);
+
+    await expect(useCase.execute(INPUT)).rejects.toThrow();
+    expect(accessTokens.signed).toHaveLength(0);
+  });
+
+  it("propagates a signing failure from inside the unit of work", async () => {
+    const failingTokens = new FakeAccessTokenService();
+    vi.spyOn(failingTokens, "sign").mockImplementation(() => {
+      throw new Error("signing unavailable");
+    });
+    const { useCase, unitOfWork } = createUseCase({
+      accessTokens: failingTokens,
+    });
+    let signedInsideWork = false;
+    vi.spyOn(unitOfWork, "run").mockImplementation(async (work) => {
+      try {
+        return await work(unitOfWork.repositories);
+      } catch (error) {
+        signedInsideWork = true;
+        throw error;
+      }
+    });
+
+    await expect(useCase.execute(INPUT)).rejects.toThrow("signing unavailable");
+    expect(signedInsideWork).toBe(true);
+  });
+
+  it("refuses to start with an invalid explicit setting", () => {
+    expect(() => createUseCase({ confirmationRequired: "yes" })).toThrow(
+      'ACCOUNT_CONFIRMATION_REQUIRED must be "true" or "false".',
+    );
   });
 });
